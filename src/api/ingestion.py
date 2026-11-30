@@ -14,9 +14,10 @@
 Both return at once with 202 Accepted; the ingestion (see kb/ingestion.py) runs
 in the background, because it takes longer than an HTTP request should wait. The
 content of the uploaded zip is read before the response, because the upload is closed
-when the response is sent; a file that is not a zip is refused with 400 Bad Request.
-The tickets in the zip are loaded in the background (Step 1 of the tickets ingestion),
-so a zip with a file that is not a valid ticket is reported in the log.
+when the response is sent. The tickets in the zip are also loaded and checked before
+the response (Step 1 of the tickets ingestion), so a bad upload (not a zip, a file
+that is not UTF-8 JSON or not a valid ticket, no tickets) is refused at once with
+400 Bad Request, which names the problem; only valid tickets go to the background.
 
 The ingestion is async and uses the app's shared async clients (see app.py): it runs
 on the same event loop as the questions, and while it waits on the network the
@@ -27,13 +28,12 @@ gets 409 Conflict. Progress, the result and any error are written to the log.
 """
 
 import asyncio
-import io
 import logging
-import zipfile
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel
 
+from kb.history_tickets.load import get_tickets
 from kb.ingestion import run_serve_docs_ingestion, run_tickets_ingestion
 
 logger = logging.getLogger(__name__)
@@ -102,29 +102,33 @@ async def start_serve_docs_ingestion(request: Request, background_tasks: Backgro
 
 @router.post("/tickets", status_code=status.HTTP_202_ACCEPTED, response_model=IngestionStarted)
 async def start_tickets_ingestion(request: Request, background_tasks: BackgroundTasks, file: UploadFile):
-    """Start a history tickets ingestion in the background
-    (load -> chunk -> embed -> deploy).
+    """Load and check the uploaded tickets (400 Bad Request if the zip is not valid),
+    then start the history tickets ingestion in the background
+    (chunk -> embed -> deploy).
 
     file: a zip of the masked tickets, one JSON file per ticket (the "tickets" folder
     of a masking run, zipped)."""
     await take_lock()
 
-    # Read the content of the uploaded zip into memory, before the response: the upload
-    # is closed when the response is sent. The ingestion loads the tickets from it.
+    # Read the uploaded zip and load its tickets (Step 1), before the response: the
+    # upload is closed when the response is sent, and a bad upload must get 400 now,
+    # not fail later in the background. Loading unpacks the zip, so it runs in a
+    # worker thread (see kb/ingestion.py).
     try:
         zip_bytes = await file.read()
+        tickets = await asyncio.to_thread(get_tickets, zip_bytes)
+    except ValueError as error:
+        ingestion_lock.release()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Invalid tickets zip: {error}") from error
     except BaseException:
         ingestion_lock.release()
         raise
-    if not zipfile.is_zipfile(io.BytesIO(zip_bytes)):
-        ingestion_lock.release()
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The uploaded file is not a zip file.")
 
     # The shared async clients, created at startup (see app.py).
     openai_client = request.app.state.openai_client
     qdrant_client = request.app.state.qdrant_client
-    background_tasks.add_task(run_in_background, run_tickets_ingestion, zip_bytes, openai_client, qdrant_client)
-    logger.info("History tickets ingestion started: %s (%d bytes)", file.filename, len(zip_bytes))
+    background_tasks.add_task(run_in_background, run_tickets_ingestion, tickets, openai_client, qdrant_client)
+    logger.info("History tickets ingestion started: %s (%d tickets)", file.filename, len(tickets))
     return IngestionStarted(
         status="started",
         message="History tickets ingestion started; progress and result are in the server log.",

@@ -14,7 +14,9 @@ Serve docs ingestion (run_serve_docs_ingestion(), POST /api/ingestion/serve-docs
 History tickets ingestion (run_tickets_ingestion(), POST /api/ingestion/tickets):
 
   Step 1. Load (history_tickets/load.py): read the masked tickets from the uploaded
-          zip, one JSON file per ticket.
+          zip, one JSON file per ticket. Done by the endpoint before it answers (see
+          api/ingestion.py), so a bad upload is refused with 400 Bad Request;
+          run_tickets_ingestion() gets the loaded tickets and runs Steps 2-4.
   Step 2. Chunk (history_tickets/chunk.py): write every ticket as one text, one chunk
           per ticket.
   Steps 3-4. Embed and deploy (below), to the collection QDRANT_TICKETS_COLLECTION.
@@ -46,7 +48,6 @@ from core import config
 from kb.deploy import deploy_chunks
 from kb.embed import embed_chunks
 from kb.history_tickets.chunk import chunk_tickets
-from kb.history_tickets.load import get_tickets
 from kb.serve_docs.chunk import chunk_pages
 from kb.serve_docs.crawl import crawl
 
@@ -74,17 +75,10 @@ async def run_serve_docs_ingestion(openai_client, qdrant_client):
 
 # ----------------------- History tickets: Steps 1-2, then 3-4 ----------------
 
-async def run_tickets_ingestion(zip_bytes, openai_client, qdrant_client):
-    """Run the history tickets ingestion (Steps 1-4) for the uploaded zip of masked
-    tickets (zip_bytes is the content of the zip file), with the given async clients
-    (see core/clients.py)."""
-    # Step 1. Load (in a worker thread: it unpacks the zip, see the module docstring)
-    logger.info("Step 1: load")
-    tickets = await asyncio.to_thread(get_tickets, zip_bytes)
-    logger.info("%d tickets", len(tickets))
-    if not tickets:
-        raise ValueError("the zip holds no ticket (.json) files")
-
+async def run_tickets_ingestion(tickets, openai_client, qdrant_client):
+    """Run the history tickets ingestion (Steps 2-4) for the masked tickets, loaded
+    from the uploaded zip by the endpoint (Step 1, get_tickets()), with the given async
+    clients (see core/clients.py)."""
     # Step 2. Chunk (in a worker thread: it computes, see the module docstring)
     logger.info("Step 2: chunk")
     chunks = await asyncio.to_thread(chunk_tickets, tickets)
