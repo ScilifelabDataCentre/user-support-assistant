@@ -6,6 +6,8 @@ langgraph==1.2.16
 openai==3.31.0
 psycopg[binary]==3.3.6
 psycopg-pool==3.3.3
+pytest==9.2.0
+pytest-cov==7.1.0
 python-dotenv==1.2.4
 python-multipart==0.0.32
 qdrant-client==1.19.1
