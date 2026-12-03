@@ -31,6 +31,8 @@ docker compose --env-file dev.env stop
 .
 ├── main.py                 # Entry point: python main.py starts the API server
 ├── requirements.txt        # Python dependencies
+├── requirements-dev.txt    # Test dependencies (pytest, pytest-cov), on top of requirements.txt
+├── pytest.ini              # pytest settings: import from src/, find tests in tests/
 ├── docker-compose.yml      # Local databases: Qdrant (vector DB) and Postgres
 ├── dev.env                 # Local settings and secrets (git-ignored, create it yourself)
 ├── src/
@@ -69,6 +71,13 @@ docker compose --env-file dev.env stop
 │   │   └── logging_setup.py    # Logging with a per-request id
 │   └── demo/
 │       └── gradio_app.py   # Gradio chat page, served at /demo
+├── tests/                  # Unit tests (pytest), no external services needed
+│   ├── test_guard.py           # Prompt injection rules: attacks blocked, normal questions not
+│   ├── test_retrieve.py        # Step 3: number the found chunks, keep their metadata
+│   ├── test_generate_answer.py # Steps 4 and 6: build the prompt, add the "Sources:" list
+│   ├── test_serve_docs_chunk.py # Chunking rules of the Serve docs pages
+│   ├── test_history_tickets.py # Load tickets from a zip, one ticket = one chunk
+│   └── test_deploy.py          # Upload to Qdrant, with a fake in-memory Qdrant client
 ├── docs/architecture/decisions/     # Architecture Decision Records (ADRs)
 ├── instructions/           # Templates for user-facing instructions
 ├── .github/                # GitHub config: workflows, PR template, CODEOWNERS
