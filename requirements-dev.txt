@@ -1,5 +1,0 @@
-# Development and test dependencies: pip install -r requirements-dev.txt
--r requirements.txt
-pytest==9.2.0
-# Coverage report: pytest --cov (also used by "Run Tests with Coverage" in VS Code)
-pytest-cov==7.1.0
