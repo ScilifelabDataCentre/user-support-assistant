@@ -1,12 +1,11 @@
-# Template Repository for the SciLifeLab Data Centre
+# User Support Assistant
 
 ![Status: Work in Progress](https://img.shields.io/badge/status-work%20in%20progress-yellow)
-[![Lychee Link Checker](https://github.com/ScilifelabDataCentre/data-centre-template/actions/workflows/lychee-main.yml/badge.svg?branch=main)](https://github.com/ScilifelabDataCentre/data-centre-template/actions/workflows/lychee-main.yml)
-[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.22706806-blue)](https://doi.org/10.5281/zenodo.22706806)
+[![Lychee Link Checker](https://github.com/ScilifelabDataCentre/user-support-assistant/actions/workflows/lychee-main.yml/badge.svg?branch=main)](https://github.com/ScilifelabDataCentre/user-support-assistant/actions/workflows/lychee-main.yml)
 
-This repository provides example configurations for a set of different tools. When creating a new repository with this as a template, remember to update the information to fit **your** repository, and delete any files that only apply to the data-centre-template repository. Each directory / file contains information on how to adopt a template into an already existing repository.
+An AI assistant that suggests answers to user support questions for the SciLifeLab Data Centre. It answers with retrieval-augmented generation (RAG) from a knowledge base built from the [SciLifeLab Serve docs](https://serve.scilifelab.se/docs/) and past support tickets (masked), and cites its sources. The answers are suggestions for the support team to review, not replies sent straight to users.
 
-The end goal is for this repository to be populated with examples implementing guidelines detailed in the [SciLifeLab Data Centre's development guidelines repository](https://github.com/ScilifelabDataCentre/development-guidelines).
+The service is a FastAPI app with a LangGraph RAG pipeline, Qdrant as the vector database and Postgres for the request history.
 
 ## Running locally
 
@@ -30,36 +29,82 @@ docker compose --env-file dev.env stop
 
 ```text
 .
-├── .github/        # GitHub-specific config, e.g. workflows and templates
-│   ├── pull_request_template.md
-│   ├── CODEOWNERS
-│   └── workflows/
-│       └── ...
-├── .config/        # Tool config, one subdirectory per tool
-│   ├── cspell/
-│   ├── lychee/
-│   └── renovate/
-├── docs/architecture/decisions/     # Architecture Decision Record (ADR) template
-├── instructions/   # Templates for instructions, e.g. user-facing
-├── .development-guidelines-version  # Version of the development-guidelines repository that this template aligns with
-├── CITATION.cff            # This repo's CITATION.cff file
-├── CITATION.template.cff   # Template CITATION.cff file
+├── main.py                 # Entry point: python main.py starts the API server
+├── requirements.txt        # Python dependencies
+├── docker-compose.yml      # Local databases: Qdrant (vector DB) and Postgres
+├── dev.env                 # Local settings and secrets (git-ignored, create it yourself)
+├── src/
+│   ├── app.py              # FastAPI application: routers, startup (clients, DB, RAG graph), /demo mount
+│   ├── api/                # HTTP endpoints
+│   │   ├── health.py           # GET  /health
+│   │   ├── user_support.py     # POST /api/user-support: answer a user's question
+│   │   └── ingestion.py        # POST /api/ingestion/...: build the knowledge base collections
+│   ├── ai_agents/          # RAG graph (LangGraph) that answers questions
+│   │   ├── llm_chat.py         # llm_chat(): run the graph for one question, return answer + sources
+│   │   ├── state.py            # RagState: data passed between the nodes
+│   │   ├── graph/
+│   │   │   └── rag_graph.py    # build_rag_graph(): the RAG steps and how the nodes connect
+│   │   ├── nodes/              # One file per node
+│   │   │   ├── guard.py            # Step 0: block prompt injection
+│   │   │   ├── retrieve.py         # Steps 1-3: find the chunks for the question
+│   │   │   └── generate_answer.py  # Steps 4-6: generate the answer with sources
+│   │   └── prompts/
+│   │       └── generate_answer_prompt.py  # Prompts of the generate_answer node
+│   ├── kb/                 # Knowledge base ingestion
+│   │   ├── ingestion.py        # Ingestion per source, each to its own Qdrant collection
+│   │   ├── embed.py            # Embed chunks (shared by both sources)
+│   │   ├── deploy.py           # Upload embedded chunks to Qdrant (shared by both sources)
+│   │   ├── serve_docs/         # Source 1: SciLifeLab Serve docs
+│   │   │   ├── crawl.py            # Crawl serve.scilifelab.se/docs into markdown
+│   │   │   └── chunk.py            # Split the pages into chunks
+│   │   └── history_tickets/    # Source 2: masked history tickets
+│   │       ├── load.py             # Load tickets from an uploaded zip file
+│   │       └── chunk.py            # One ticket = one chunk
+│   ├── db/                 # Persistent storage in Postgres
+│   │   ├── schema.sql          # Tables, created at startup
+│   │   └── support_requests.py # Save each request to POST /api/user-support
+│   ├── core/               # Setup shared by the rest of the code
+│   │   ├── config.py           # Settings from environment variables (dev.env locally)
+│   │   ├── clients.py          # Shared async clients (LLM / embedding API, Qdrant)
+│   │   └── logging_setup.py    # Logging with a per-request id
+│   └── demo/
+│       └── gradio_app.py   # Gradio chat page, served at /demo
+├── docs/architecture/decisions/     # Architecture Decision Records (ADRs)
+├── instructions/           # Templates for user-facing instructions
+├── .github/                # GitHub config: workflows, PR template, CODEOWNERS
+├── .config/                # Tool config: cspell, lychee, renovate
+├── .development-guidelines-version  # Version of the development-guidelines this repo aligns with
+├── CITATION.cff            # How to cite this repository
 └── README.md
 ```
 
 ## Repository contents
 
-| Configuration                                                        | Purpose                                                                                                                                                                                                                                                                | Related guidelines                                                                                                                                   |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`.development-guidelines-version`](.development-guidelines-version) | Allows us to automatically keep track of when there's a change in the development-guidelines repository that **might** require a change in this repository. See [ADR 0001](docs/architecture/decisions/0001-track-the-development-guidelines-version-with-renovate.md) | -                                                                                                                                                    |
-| [ADR template](docs/architecture/decisions/)                         | Template to use when starting with Architecture Decision Records and adding a new decision.                                                                                                                                                                            | [Architecture Decision Records](https://github.com/ScilifelabDataCentre/development-guidelines/tree/main/adrs)                                       |
-| [`CITATION.cff`](CITATION.cff)                                       | Tells others how to cite **this** repository. Also enables the `Cite this repository` link in the repository side bar.                                                                                                                                                 | [Citing and Citability](https://github.com/ScilifelabDataCentre/development-guidelines/tree/main/citing_and_citability)                              |
-| [`CITATION.template.cff`](CITATION.template.cff)                     | Template CITATION.cff file to copy-paste and adjust to another repository.                                                                                                                                                                                             | [Citing and Citability](https://github.com/ScilifelabDataCentre/development-guidelines/tree/main/citing_and_citability)                              |
-| [`CODEOWNERS` file](.github/CODEOWNERS)                              | Defines which individuals or teams that are responsible for the contents of this repository.                                                                                                                                                                           | -                                                                                                                                                    |
-| [CSpell](.config/cspell/README.md)                                   | Allows spell checking for files changed in a PR                                                                                                                                                                                                                        | -                                                                                                                                                    |
-| [Citation instruction template](instructions/citing.template.md)     | Template for user-facing instructions on how to cite our services and code.                                                                                                                                                                                            | [Making Services and Code Citable](https://github.com/ScilifelabDataCentre/development-guidelines/blob/main/citing_and_citability/making-citable.md) |
-| [Lychee](.config/lychee/README.md)                                   | Verifying that all links in the repository work                                                                                                                                                                                                                        | -                                                                                                                                                    |
-| [Pull request template](.github/pull_request_template.md)            | When a PR is opened, the description is automatically filled with the contents of this file. It helps make pull requests easier to prepare and review.                                                                                                                 | [Pull Request Guidelines](https://github.com/ScilifelabDataCentre/development-guidelines/tree/main/pull_requests)                                    |
-| [Renovate](.config/renovate/README.md)                               | Allows repositories in ScilifelabDataCentre GitHub Organisation to use a custom Renovate preset in their Renovate configuration instead of teams building their own completely from scratch.                                                                           | -                                                                                                                                                    |
+### Application
 
-> Links pointing to PRs will be replaced once PRs in `development-guidelines` repository are merged.
+| Component                                       | Purpose                                                                                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [User support API](src/api/user_support.py)     | `POST /api/user-support`: takes a user's question (and optionally a ticket ID) and returns a suggested answer with its sources.                   |
+| [Ingestion API](src/api/ingestion.py)           | `POST /api/ingestion/serve-docs` and `POST /api/ingestion/tickets`: build the knowledge base collections in Qdrant.                               |
+| [Health API](src/api/health.py)                 | `GET /health`: returns `{"status": "ok"}` while the service is running.                                                                           |
+| [RAG graph](src/ai_agents/graph/rag_graph.py)   | LangGraph pipeline that answers a question: guard (block prompt injection) → retrieve (find chunks) → generate answer (LLM).                      |
+| [Knowledge base](src/kb/ingestion.py)           | Builds the knowledge base from two sources, the SciLifeLab Serve docs and the masked history tickets: crawl / load → chunk → embed → deploy.        |
+| [Request history](src/db/schema.sql)            | Saves every question to the user support API in Postgres: the question, whether it was blocked, the retrieved chunks and the suggested response. |
+| [Settings](src/core/config.py)                  | Reads settings and secrets from environment variables (`dev.env` locally).                                                                        |
+| [Gradio demo](src/demo/gradio_app.py)           | Chat page for trying the assistant in the browser, served at `/demo`.                                                                             |
+| [`docker-compose.yml`](docker-compose.yml)      | Local Qdrant (vector database) and Postgres for development.                                                                                      |
+
+### Repository tooling
+
+From the [SciLifeLab Data Centre template](https://github.com/ScilifelabDataCentre/data-centre-template).
+
+| Configuration                                                        | Purpose                                                                                                     |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [ADRs](docs/architecture/decisions/)                                 | Architecture Decision Records for this repository.                                                          |
+| [`.development-guidelines-version`](.development-guidelines-version) | Version of the [development guidelines](https://github.com/ScilifelabDataCentre/development-guidelines) this repository follows; Renovate flags new versions. |
+| [`CITATION.cff`](CITATION.cff)                                       | Tells others how to cite this repository and enables the `Cite this repository` link on GitHub.             |
+| [`CODEOWNERS`](.github/CODEOWNERS)                                   | Who is responsible for the contents of this repository.                                                     |
+| [Pull request template](.github/pull_request_template.md)            | Pre-fills the description of new pull requests.                                                             |
+| [CSpell](.config/cspell/README.md)                                   | Spell checks the files changed in a PR.                                                                     |
+| [Lychee](.config/lychee/README.md)                                   | Checks that all links in the repository work.                                                               |
+| [Renovate](.config/renovate/README.md)                               | Keeps dependencies up to date with the Data Centre's shared Renovate preset.                                |
