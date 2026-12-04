@@ -1,0 +1,35 @@
+# Keep the build context small and keep secrets out of the image.
+# Only requirements.txt, main.py and src/ are copied by the Dockerfile.
+
+# Secrets and local settings
+.env
+*.env
+.env.*
+.config/
+.claude/
+
+# Git, editor and CI files
+.git/
+.github/
+.vscode/
+.idea/
+
+# Python caches and test output
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# Not needed to run the service
+tests/
+notebooks/
+docs/
+instructions/
+*.md
+LICENSE-*
+pytest.ini
+docker-compose.yml
+Dockerfile

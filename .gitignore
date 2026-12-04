@@ -33,7 +33,6 @@ tmp/
 
 # Dependencies and generated output
 node_modules/
-.lycheecache/
 .cache/
 dist/
 build/
