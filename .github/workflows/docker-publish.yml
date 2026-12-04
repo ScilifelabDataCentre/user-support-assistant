@@ -24,6 +24,7 @@ permissions:
 jobs:
   test-build-publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15 # A normal run takes 2-3 minutes; fail instead of hanging (default: 6 h)
 
     steps:
       - name: Checkout repository
