@@ -4,7 +4,7 @@ Run from the repo root:  python main.py
 Then open the API docs:  http://127.0.0.1:8000/docs
 
 The application code is in src/ (the FastAPI app is src/app.py). Host, port and
-auto-reload come from src/core/config.py (HOST, PORT, RELOAD in dev.env).
+auto-reload come from src/core/config.py (HOST, PORT, RELOAD in .env).
 """
 
 import sys

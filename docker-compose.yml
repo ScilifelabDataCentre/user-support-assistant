@@ -1,10 +1,39 @@
-# Local databases for development.
-# Secrets come from dev.env (git-ignored), so start with:
-#   docker compose --env-file dev.env up -d
+# The whole application: the API service and its two databases.
+# Secrets and settings come from .env (git-ignored), so start with:
+#   docker compose up -d --build
+# Then open http://127.0.0.1:8000/docs
+#
+# To run only the databases (and the app with `python main.py` on your machine):
+#   docker compose up -d qdrant postgres
 
-name: user-support-db                    # fixed project name, so volume names do not depend on the folder name
+# Fixed project name, so names do not depend on the folder name. Kept as
+# "user-support-db" (from when only the databases ran here): the existing
+# containers and data volumes belong to this project.
+name: user-support-db
 
 services:
+  app:
+    build: .                             # the image from the Dockerfile in this folder
+    container_name: user-support-assistant
+    ports:
+      - "8000:8000"                      # API (/docs) and demo (/demo)
+    env_file: .env                       # LLM keys, collection names, passwords, ...
+    environment:
+      # Inside compose the app reaches the databases by service name, not 127.0.0.1
+      # (127.0.0.1 in a container is the container itself). These override .env.
+      QDRANT_URL: http://qdrant:6333
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432                # the port inside the network, not the host port
+      HOST: 0.0.0.0                      # listen on all interfaces, so the port mapping reaches it
+      PORT: 8000
+      RELOAD: "false"                    # no auto-reload in a container
+    depends_on:
+      qdrant:
+        condition: service_started
+      postgres:
+        condition: service_healthy       # the app opens its Postgres pool at startup
+    restart: unless-stopped
+
   qdrant:
     image: qdrant/qdrant:latest          # vector database
     container_name: qdrant
@@ -12,7 +41,7 @@ services:
       - "6333:6333"                      # REST API (used by the app)
       - "6334:6334"                      # gRPC (optional)
     environment:
-      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in dev.env}
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in .env}
     volumes:
       - qdrant_data:/qdrant/storage      # data lives in a named volume
     restart: unless-stopped
@@ -21,14 +50,19 @@ services:
     image: postgres:17                   # relational database for chat history
     container_name: postgres
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"    # host port from dev.env; the container always listens on 5432
+      - "${POSTGRES_PORT:-5432}:5432"    # host port from .env; the container always listens on 5432
     environment:
       # Only applied when the volume is first created
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in dev.env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in dev.env}
-      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in dev.env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:                         # "healthy" once Postgres accepts connections
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
 volumes:
