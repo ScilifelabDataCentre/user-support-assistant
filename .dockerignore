@@ -33,3 +33,4 @@ LICENSE-*
 pytest.ini
 docker-compose.yml
 Dockerfile
+charts/

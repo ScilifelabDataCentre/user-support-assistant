@@ -1,0 +1,21 @@
+# Non-secret settings of the app, as environment variables (the non-secret part of .env).
+# The database addresses point to the Qdrant and Postgres of this release, by Service name,
+# like docker-compose.yml does with "qdrant" and "postgres".
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "usa.componentName" (dict "root" . "component" "app") }}
+  labels:
+    {{- include "usa.labels" (dict "root" . "component" "app") | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.config }}
+  {{ $key }}: {{ $value | toString | quote }}
+  {{- end }}
+  QDRANT_URL: {{ include "usa.qdrantUrl" . | quote }}
+  POSTGRES_HOST: {{ include "usa.postgresHost" . | quote }}
+  POSTGRES_PORT: {{ include "usa.postgresPort" . | quote }}
+  POSTGRES_USER: {{ .Values.postgres.user | quote }}
+  POSTGRES_DB: {{ .Values.postgres.database | quote }}
+  HOST: "0.0.0.0"
+  PORT: {{ .Values.app.port | quote }}
+  RELOAD: "false"

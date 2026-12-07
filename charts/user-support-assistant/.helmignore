@@ -1,0 +1,7 @@
+# Files left out of the chart package (helm package)
+.git/
+.vscode/
+.idea/
+*.swp
+*.bak
+*.tmp

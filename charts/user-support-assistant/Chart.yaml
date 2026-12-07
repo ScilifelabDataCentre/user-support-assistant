@@ -1,0 +1,9 @@
+# Helm chart for the User Support Assistant: the app, Qdrant and Postgres,
+# the same three services as docker-compose.yml at the repo root.
+# See README.md in this folder for how to install it.
+apiVersion: v2
+name: user-support-assistant
+description: AI assistant that suggests answers to user support questions (FastAPI app, Qdrant, Postgres)
+type: application
+version: 0.1.0 # Version of this chart: raise it when the chart changes
+appVersion: "dev" # Default tag of the app image (values.yaml app.image.tag overrides it)
