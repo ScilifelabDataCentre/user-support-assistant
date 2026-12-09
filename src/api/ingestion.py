@@ -38,11 +38,9 @@ from kb.ingestion import run_serve_docs_ingestion, run_tickets_ingestion
 
 logger = logging.getLogger(__name__)
 
-# TODO: protect these endpoints with an admin key. Now anyone who can reach the service
-#  can start an ingestion, or upload made-up tickets that the assistant then answers
-#  from. Fix: a secret in the settings (e.g. ADMIN_API_KEY) that the request must send
-#  in a header (e.g. X-API-Key), checked by a dependency of this router; without it,
-#  401 Unauthorized. POST /api/user-support stays open.
+# The endpoints of this router need the admin key (SERVICE_ADMIN_API_KEY, see
+# api/auth.py; added in app.py), not the team's key: with the team's key no one can
+# start an ingestion or upload made-up tickets that the assistant then answers from.
 router = APIRouter(prefix="/ingestion", tags=["admin"])
 
 # Held while an ingestion is running, so a second one cannot start.

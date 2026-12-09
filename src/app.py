@@ -9,16 +9,21 @@ Endpoints:
   GET  /demo             Gradio chat page to try the assistant (see demo/gradio_app.py;
                          off when ENABLE_DEMO=false)
 
+The /api endpoints need an API key in the header "Authorization: Bearer <API key>"
+(see api/auth.py): POST /api/user-support SERVICE_API_KEY, the ingestion endpoints
+SERVICE_ADMIN_API_KEY; /health is open.
+
 Start it from the repo root with:  python main.py
-API docs (to try the endpoints): http://127.0.0.1:8000/docs
+API docs (to try the endpoints): http://127.0.0.1:8000/docs (press Authorize and paste the keys)
 """
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from ai_agents.graph.rag_graph import build_rag_graph
 from api import health, ingestion, user_support
+from api.auth import require_admin_key, require_service_key
 from core import config
 from core.clients import openai_client, postgres_pool, qdrant_client
 from core.logging_setup import new_request_id, request_id_var, setup_logging
@@ -30,6 +35,9 @@ setup_logging()
 @asynccontextmanager
 async def lifespan(app):
     """Create shared resources at startup and clean them up at shutdown."""
+    # The API keys of the /api endpoints (see api/auth.py). Checked first: without them the
+    # app stops here, rather than run with endpoints that no key can open.
+    config.require("SERVICE_API_KEY", "SERVICE_ADMIN_API_KEY")
     # One async client of each for the whole app (the RAG graph and the ingestion), so
     # one process serves many requests at once; missing settings stop the app at startup.
     app.state.openai_client = openai_client()
@@ -73,9 +81,11 @@ async def add_request_id(request, call_next):
     return response
 
 
+# /health stays open (the Kubernetes probes use it); the ingestion endpoints need the
+# admin key, POST /api/user-support the team's key (see api/auth.py).
 app.include_router(health.router)
-app.include_router(ingestion.router, prefix="/api")
-app.include_router(user_support.router, prefix="/api")
+app.include_router(ingestion.router, prefix="/api", dependencies=[Depends(require_admin_key)])
+app.include_router(user_support.router, prefix="/api", dependencies=[Depends(require_service_key)])
 
 if config.ENABLE_DEMO:
     # Imported only here, so the API also runs where Gradio is not installed.

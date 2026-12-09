@@ -9,20 +9,29 @@ The service is a FastAPI app with a LangGraph RAG pipeline, Qdrant as the vector
 
 ## Running locally
 
-Settings and secrets are read from `dev.env` at the repo root (git-ignored). Run all commands from the repo root.
+Settings and secrets are read from `.env` at the repo root (git-ignored). Run all commands from the repo root.
+
+The `/api` endpoints need an API key, sent as `Authorization: Bearer <API key>`:
+
+| Setting                 | Endpoints                               | Who has it                       |
+| ----------------------- | --------------------------------------- | -------------------------------- |
+| `SERVICE_API_KEY`       | `POST /api/user-support`                | The team (browser extension)     |
+| `SERVICE_ADMIN_API_KEY` | `POST /api/ingestion/...`               | Admins only                      |
+
+Set both in `.env` (locally any values, e.g. `SERVICE_API_KEY=local-dev-key` and `SERVICE_ADMIN_API_KEY=local-admin-key`); the app does not start without them. On the API docs page, press **Authorize** and paste the keys once (one box per key).
 
 ```bash
 # Install Python dependencies
 pip install -r requirements.txt
 
 # Start the databases (Qdrant and Postgres) in the background
-docker compose --env-file dev.env up -d
+docker compose up -d
 
-# Start the API server, then open http://127.0.0.1:8000/docs
+# Start the API server, then open http://127.0.0.1:8000/docs (Authorize with the keys)
 python main.py
 
 # Stop the databases when done (containers and data are kept)
-docker compose --env-file dev.env stop
+docker compose stop
 ```
 
 ## Repository structure
@@ -34,10 +43,11 @@ docker compose --env-file dev.env stop
 ├── requirements-dev.txt    # Test dependencies (pytest, pytest-cov), on top of requirements.txt
 ├── pytest.ini              # pytest settings: import from src/, find tests in tests/
 ├── docker-compose.yml      # Local databases: Qdrant (vector DB) and Postgres
-├── dev.env                 # Local settings and secrets (git-ignored, create it yourself)
+├── .env                    # Local settings and secrets (git-ignored, create it yourself)
 ├── src/
 │   ├── app.py              # FastAPI application: routers, startup (clients, DB, RAG graph), /demo mount
 │   ├── api/                # HTTP endpoints
+│   │   ├── auth.py             # API key check of the /api endpoints
 │   │   ├── health.py           # GET  /health
 │   │   ├── user_support.py     # POST /api/user-support: answer a user's question
 │   │   └── ingestion.py        # POST /api/ingestion/...: build the knowledge base collections
@@ -66,7 +76,7 @@ docker compose --env-file dev.env stop
 │   │   ├── schema.sql          # Tables, created at startup
 │   │   └── support_requests.py # Save each request to POST /api/user-support
 │   ├── core/               # Setup shared by the rest of the code
-│   │   ├── config.py           # Settings from environment variables (dev.env locally)
+│   │   ├── config.py           # Settings from environment variables (.env locally)
 │   │   ├── clients.py          # Shared async clients (LLM / embedding API, Qdrant)
 │   │   └── logging_setup.py    # Logging with a per-request id
 │   └── demo/
@@ -99,7 +109,7 @@ docker compose --env-file dev.env stop
 | [RAG graph](src/ai_agents/graph/rag_graph.py)   | LangGraph pipeline that answers a question: guard (block prompt injection) → retrieve (find chunks) → generate answer (LLM).                      |
 | [Knowledge base](src/kb/ingestion.py)           | Builds the knowledge base from two sources, the SciLifeLab Serve docs and the masked history tickets: crawl / load → chunk → embed → deploy.        |
 | [Request history](src/db/schema.sql)            | Saves every question to the user support API in Postgres: the question, whether it was blocked, the retrieved chunks and the suggested response. |
-| [Settings](src/core/config.py)                  | Reads settings and secrets from environment variables (`dev.env` locally).                                                                        |
+| [Settings](src/core/config.py)                  | Reads settings and secrets from environment variables (`.env` locally).                                                                           |
 | [Gradio demo](src/demo/gradio_app.py)           | Chat page for trying the assistant in the browser, served at `/demo`.                                                                             |
 | [`docker-compose.yml`](docker-compose.yml)      | Local Qdrant (vector database) and Postgres for development.                                                                                      |
 
