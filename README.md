@@ -193,7 +193,7 @@ The Helm chart in [`charts/user-support-assistant/`](charts/user-support-assista
 | `ports: "8000:8000"`             | A Gateway API `HTTPRoute`: the cluster's Gateway sends requests for the app's hostname to the app |
 | `depends_on: service_healthy`    | An init container that waits until Postgres accepts connections                                    |
 
-Qdrant and Postgres get no route from outside the cluster, and a NetworkPolicy lets only the app's pods connect to them.
+Qdrant and Postgres get no route from outside the cluster, and a NetworkPolicy lets only the app's pods connect to them. The app's route only lets in the client IPs of `gateway.allowedCIDRs` (an NGINX Gateway Fabric `SnippetsFilter`, as in serve-charts); other addresses get 403.
 
 ```bash
 # 1. Create the Secret with the passwords and API keys (once per namespace; never in git)
@@ -202,7 +202,7 @@ kubectl create secret generic user-support-assistant-secrets \
   --from-literal=QDRANT_API_KEY=... \
   --from-literal=POSTGRES_PASSWORD=...
 
-# 2. Set the Gateway and hostname: copy the gateway section of values.yaml to my-values.yaml
+# 2. Set the Gateway, hostname and allowed IPs: copy the gateway section of values.yaml to my-values.yaml
 #    and fill in the values from the cluster admins
 
 # 3. Install, or upgrade after a change

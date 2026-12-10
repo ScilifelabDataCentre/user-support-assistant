@@ -20,6 +20,15 @@ spec:
         - path:
             type: PathPrefix
             value: / # All paths: the API, /docs and /demo
+      {{- if .Values.gateway.allowedCIDRs }}
+      # Only the IPs of gateway.allowedCIDRs (see ip-allowlist-snippetsfilter.yaml)
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.nginx.org
+            kind: SnippetsFilter
+            name: {{ include "usa.componentName" (dict "root" . "component" "app") }}-ip-allowlist
+      {{- end }}
       backendRefs:
         - name: {{ include "usa.componentName" (dict "root" . "component" "app") }}
           port: {{ .Values.app.port }}

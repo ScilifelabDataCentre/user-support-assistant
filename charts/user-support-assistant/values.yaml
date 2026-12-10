@@ -4,7 +4,8 @@
 #   1. secrets   - the Kubernetes Secret with the passwords and API keys (created outside the chart)
 #   2. config    - app settings that are not secret (the non-secret part of .env)
 #   3. app       - the FastAPI service (image built by .github/workflows/docker-publish.yml)
-#   4. gateway   - how users reach the app from outside the cluster (Gateway API HTTPRoute)
+#   4. gateway   - how users reach the app from outside the cluster (Gateway API HTTPRoute),
+#                  and from which IP addresses
 #   5. qdrant    - the vector database
 #   6. postgres  - the request history database
 #   7. networkPolicy - only the app may connect to the databases
@@ -64,7 +65,17 @@ gateway:
       namespace: gateway
       port: 443 # Its HTTPS listener
   hostnames:
-    - ai-support.dc.scilifelab.se
+    - ai-support.scilifelab-2-dev.sys.kth.se
+  # Client IPs / CIDRs that may reach the app; every other address gets 403 Forbidden.
+  # Enforced by an NGINX Gateway Fabric SnippetsFilter (allow ...; deny all;), so the
+  # Gateway must run NGINX Gateway Fabric with snippets enabled, and must see the real
+  # client IPs. Empty ([]): any address may connect (only the API keys protect the API).
+  # Same ranges as whale-auth-tools' dashboard; check them with the cluster admins.
+  allowedCIDRs:
+    - "10.0.0.0/8"
+    - "130.238.0.0/16"
+    - "130.237.0.0/16"
+    - "130.229.0.0/16"
 
 # Section 5: qdrant
 qdrant:
