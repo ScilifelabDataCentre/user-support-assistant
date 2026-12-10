@@ -1,0 +1,25 @@
+# Only the client IPs in gateway.allowedCIDRs may reach the app through the Gateway;
+# every other address gets 403 Forbidden. Same pattern as serve-charts and
+# whale-auth-tools: raw NGINX allow / deny rules in an NGINX Gateway Fabric
+# SnippetsFilter, attached to the app's HTTPRoute (see httproute.yaml).
+# Not made when gateway.allowedCIDRs is empty: then any address may connect.
+{{- if and .Values.gateway.enabled .Values.gateway.allowedCIDRs }}
+apiVersion: gateway.nginx.org/v1alpha1
+kind: SnippetsFilter
+metadata:
+  name: {{ include "usa.componentName" (dict "root" . "component" "app") }}-ip-allowlist
+  labels:
+    {{- include "usa.labels" (dict "root" . "component" "app") | nindent 4 }}
+spec:
+  snippets:
+    - context: http.server.location
+      value: |
+        {{- range .Values.gateway.allowedCIDRs }}
+        {{- /* The values go straight into the NGINX config: accept only IPs / CIDRs. */}}
+        {{- if not (regexMatch "^([0-9]{1,3}\\.){3}[0-9]{1,3}(/[0-9]{1,2})?$|^[0-9a-fA-F:]+(/[0-9]{1,3})?$" (toString .)) }}
+        {{- fail (printf "gateway.allowedCIDRs: %q is not an IP address or CIDR" (toString .)) }}
+        {{- end }}
+        allow {{ . }};
+        {{- end }}
+        deny all;
+{{- end }}

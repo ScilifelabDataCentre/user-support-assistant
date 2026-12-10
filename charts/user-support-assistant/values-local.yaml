@@ -1,0 +1,14 @@
+# Overrides of values.yaml for the local Kubernetes of Rancher Desktop (README: Option C).
+# Use with: helm upgrade --install ... -f charts/user-support-assistant/values-local.yaml
+
+# The image built on this machine (docker build -t user-support-assistant:local .),
+# not the one on ghcr.io: the local cluster uses the images of the local Docker engine
+app:
+  image:
+    repository: user-support-assistant
+    tag: local
+    pullPolicy: Never # Never download it: it only exists on this machine
+
+# No Gateway in the local cluster: reach the app with kubectl port-forward instead
+gateway:
+  enabled: false
