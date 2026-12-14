@@ -2,13 +2,18 @@
 -- Run at every startup by db/support_requests.py create_table(), so each statement
 -- must be safe to run again (IF NOT EXISTS).
 
--- One row per question to POST /api/user-support: the request, what the RAG graph did
--- with it and the suggested response.
+-- One row per question to POST /api/support/answer (one row = one request_id): the
+-- request, what the RAG graph did with it, the suggested response and the staff's
+-- feedback on it. A ticket has one or more customer emails, and each email one or
+-- more requests; tickets and emails have no table of their own.
 CREATE TABLE IF NOT EXISTS support_requests (
+    -- The request_id, returned by POST /api/support/answer and sent back with feedback
     id                 BIGSERIAL PRIMARY KEY,
     -- Ticket ID from the ticketing system (NULL if the caller sent none)
     ticket_id          TEXT,
-    -- Original user question
+    -- Customer email within the ticket (NULL if the caller sent none)
+    email_id           TEXT,
+    -- Email text as sent, possibly edited by staff
     user_request       TEXT NOT NULL,
     -- true if the guard blocked the question
     guardrail_blocked  BOOLEAN NOT NULL,
@@ -24,8 +29,24 @@ CREATE TABLE IF NOT EXISTS support_requests (
     retrieved_chunks   JSONB,
     -- Generated response, or the refusal if blocked
     suggested_response TEXT NOT NULL,
-    created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Feedback from POST /api/support/feedback; a re-submit overwrites all three.
+    -- 'up' (like) or 'down' (dislike); NULL until rated
+    rating             TEXT CHECK (rating IN ('up', 'down')),
+    -- Optional comment from staff
+    feedback_comment   TEXT,
+    -- Time of the latest feedback
+    feedback_at        TIMESTAMPTZ
 );
 
--- Find the records of one ticket
-CREATE INDEX IF NOT EXISTS support_requests_ticket_id_idx ON support_requests (ticket_id);
+-- Add the columns that tables created before them do not have yet
+ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS email_id TEXT;
+ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS rating TEXT CHECK (rating IN ('up', 'down'));
+ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS feedback_comment TEXT;
+ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS feedback_at TIMESTAMPTZ;
+
+-- Find the requests of one ticket, or of one email in it, in time order
+CREATE INDEX IF NOT EXISTS support_requests_ticket_email_created_idx
+    ON support_requests (ticket_id, email_id, created_at);
+-- Replaced by the index above, which also finds the requests of one ticket
+DROP INDEX IF EXISTS support_requests_ticket_id_idx;

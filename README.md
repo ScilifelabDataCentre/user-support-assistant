@@ -39,10 +39,10 @@ docker compose --env-file dev.env stop
 │   ├── app.py              # FastAPI application: routers, startup (clients, DB, RAG graph), /demo mount
 │   ├── api/                # HTTP endpoints
 │   │   ├── health.py           # GET  /health
-│   │   ├── user_support.py     # POST /api/user-support: answer a user's question
+│   │   ├── support.py          # POST /api/support/answer and /feedback: answer a question, rate an answer
 │   │   └── ingestion.py        # POST /api/ingestion/...: build the knowledge base collections
 │   ├── ai_agents/          # RAG graph (LangGraph) that answers questions
-│   │   ├── llm_chat.py         # llm_chat(): run the graph for one question, return answer + sources
+│   │   ├── llm_chat.py         # llm_chat(): run the graph for one question, return request id + answer + sources
 │   │   ├── state.py            # RagState: data passed between the nodes
 │   │   ├── graph/
 │   │   │   └── rag_graph.py    # build_rag_graph(): the RAG steps and how the nodes connect
@@ -64,7 +64,7 @@ docker compose --env-file dev.env stop
 │   │       └── chunk.py            # One ticket = one chunk
 │   ├── db/                 # Persistent storage in Postgres
 │   │   ├── schema.sql          # Tables, created at startup
-│   │   └── support_requests.py # Save each request to POST /api/user-support
+│   │   └── support_requests.py # Save each request to POST /api/support/answer, and its feedback
 │   ├── core/               # Setup shared by the rest of the code
 │   │   ├── config.py           # Settings from environment variables (dev.env locally)
 │   │   ├── clients.py          # Shared async clients (LLM / embedding API, Qdrant)
@@ -93,12 +93,12 @@ docker compose --env-file dev.env stop
 
 | Component                                       | Purpose                                                                                                                                           |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [User support API](src/api/user_support.py)     | `POST /api/user-support`: takes a user's question (and optionally a ticket ID) and returns a suggested answer with its sources.                   |
+| [Support API](src/api/support.py)               | `POST /api/support/answer`: takes a user's question (and optionally a ticket ID and email ID) and returns a suggested answer with its sources and a `request_id`. `POST /api/support/feedback`: saves a like (`up`) or dislike (`down`) and an optional comment for that `request_id`. |
 | [Ingestion API](src/api/ingestion.py)           | `POST /api/ingestion/serve-docs` and `POST /api/ingestion/tickets`: build the knowledge base collections in Qdrant.                               |
 | [Health API](src/api/health.py)                 | `GET /health`: returns `{"status": "ok"}` while the service is running.                                                                           |
 | [RAG graph](src/ai_agents/graph/rag_graph.py)   | LangGraph pipeline that answers a question: guard (block prompt injection) → retrieve (find chunks) → generate answer (LLM).                      |
 | [Knowledge base](src/kb/ingestion.py)           | Builds the knowledge base from two sources, the SciLifeLab Serve docs and the masked history tickets: crawl / load → chunk → embed → deploy.        |
-| [Request history](src/db/schema.sql)            | Saves every question to the user support API in Postgres: the question, whether it was blocked, the retrieved chunks and the suggested response. |
+| [Request history](src/db/schema.sql)            | Saves every question to the user support API in Postgres: the question, whether it was blocked, the retrieved chunks, the suggested response and the staff's feedback (rating, comment). |
 | [Settings](src/core/config.py)                  | Reads settings and secrets from environment variables (`dev.env` locally).                                                                        |
 | [Gradio demo](src/demo/gradio_app.py)           | Chat page for trying the assistant in the browser, served at `/demo`.                                                                             |
 | [`docker-compose.yml`](docker-compose.yml)      | Local Qdrant (vector database) and Postgres for development.                                                                                      |

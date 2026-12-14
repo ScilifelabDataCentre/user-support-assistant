@@ -10,7 +10,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-load_dotenv(os.getenv("ENV_FILE", ROOT / "dev.env"))
+load_dotenv(os.getenv("ENV_FILE", ROOT / ".env"))
 
 # LLM / embedding API (OpenAI-compatible)
 OPENLLM_API_KEY = os.getenv("OPENLLM_API_KEY")

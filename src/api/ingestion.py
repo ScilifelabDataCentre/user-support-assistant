@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 #  can start an ingestion, or upload made-up tickets that the assistant then answers
 #  from. Fix: a secret in the settings (e.g. ADMIN_API_KEY) that the request must send
 #  in a header (e.g. X-API-Key), checked by a dependency of this router; without it,
-#  401 Unauthorized. POST /api/user-support stays open.
+#  401 Unauthorized. POST /api/support/answer stays open.
 router = APIRouter(prefix="/ingestion", tags=["admin"])
 
 # Held while an ingestion is running, so a second one cannot start.
