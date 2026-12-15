@@ -62,7 +62,7 @@ gateway:
   enabled: true
   parentRefs:
     - name: default
-      namespace: gateway
+      namespace: ai-assisstant
       port: 443 # Its HTTPS listener
   hostnames:
     - ai-support.scilifelab-2-dev.sys.kth.se
