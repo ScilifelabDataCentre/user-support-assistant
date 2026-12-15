@@ -61,9 +61,16 @@ app:
 gateway:
   enabled: true
   parentRefs:
-    - name: default
-      namespace: ai-assistant
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: default
+      namespace: gateway
       port: 443 # Its HTTPS listener
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: ai-support-listener
+      namespace: ai-assistant
+      port: 443
   hostnames:
     - ai-support.scilifelab-2-dev.sys.kth.se
   # Client IPs / CIDRs that may reach the app; every other address gets 403 Forbidden.
