@@ -12,3 +12,7 @@ app:
 # No Gateway in the local cluster: reach the app with kubectl port-forward instead
 gateway:
   enabled: false
+
+# The Gradio chat page at /demo: on for local use, off in deployment (values.yaml)
+config:
+  ENABLE_DEMO: "true"

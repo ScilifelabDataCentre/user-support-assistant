@@ -19,7 +19,7 @@ spec:
     - matches:
         - path:
             type: PathPrefix
-            value: / # All paths: the API, /docs and /demo
+            value: / # All paths: the API and /docs
       {{- if .Values.gateway.allowedCIDRs }}
       # Only the IPs of gateway.allowedCIDRs (see ip-allowlist-snippetsfilter.yaml)
       filters:

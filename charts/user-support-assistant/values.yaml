@@ -32,7 +32,7 @@ config:
   OPENLLM_MAX_CONCURRENCY: "20"
   QDRANT_SERVE_GUIDE_COLLECTION: serve_guide_20261116
   QDRANT_TICKETS_COLLECTION: history_tickets_20261116
-  ENABLE_DEMO: "true" # Serve the Gradio chat page at /demo
+  ENABLE_DEMO: "false" # The Gradio chat page at /demo: it has no login, so keep it off in deployment
   SHOW_PROMPT: "false" # Log the full prompts (debugging only)
 
 # Section 3: app

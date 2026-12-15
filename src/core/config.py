@@ -45,8 +45,9 @@ HOST = os.getenv("HOST")
 PORT = os.getenv("PORT")
 # Restart the server when code changes; set RELOAD=true in .env for development
 RELOAD = os.getenv("RELOAD", "false").lower() == "true"
-# Serve the Gradio demo page at /demo (see src/demo/gradio_app.py); set ENABLE_DEMO=false to turn it off
-ENABLE_DEMO = os.getenv("ENABLE_DEMO", "true").lower() == "true"
+# Serve the Gradio demo page at /demo (see src/demo/gradio_app.py). Off by default, because
+# the page has no login; set ENABLE_DEMO=true in .env for local use only
+ENABLE_DEMO = os.getenv("ENABLE_DEMO", "false").lower() == "true"
 
 
 def require(*names):

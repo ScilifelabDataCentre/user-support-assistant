@@ -16,7 +16,7 @@ services:
     build: .                             # the image from the Dockerfile in this folder
     container_name: user-support-assistant
     ports:
-      - "8000:8000"                      # API (/docs) and demo (/demo)
+      - "8000:8000"                      # API (/docs), and demo (/demo) if ENABLE_DEMO=true in .env
     env_file: .env                       # LLM keys, collection names, passwords, ...
     environment:
       # Inside compose the app reaches the databases by service name, not 127.0.0.1

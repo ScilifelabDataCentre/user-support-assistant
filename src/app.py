@@ -7,7 +7,7 @@ Endpoints:
                                   of masked tickets (see api/ingestion.py)
   POST /api/user-support answer a user's question with RAG (see api/user_support.py)
   GET  /demo             Gradio chat page to try the assistant (see demo/gradio_app.py;
-                         off when ENABLE_DEMO=false)
+                         off by default, on when ENABLE_DEMO=true)
 
 Start it from the repo root with:  python main.py
 API docs (to try the endpoints): http://127.0.0.1:8000/docs

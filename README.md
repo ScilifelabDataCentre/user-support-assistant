@@ -25,7 +25,7 @@ docker compose up -d --build
 docker compose ps
 docker compose logs -f app
 
-# Open http://127.0.0.1:8000/docs (API) or http://127.0.0.1:8000/demo (chat page)
+# Open http://127.0.0.1:8000/docs (API) or http://127.0.0.1:8000/demo (chat page, needs ENABLE_DEMO=true in .env)
 curl http://127.0.0.1:8000/health
 
 # After changing the code: rebuild and restart the app
@@ -235,7 +235,7 @@ All settings, with comments, are in [`values.yaml`](charts/user-support-assistan
 │   └── templates/              # The Kubernetes resources (Deployment, StatefulSets, HTTPRoute, ...)
 ├── .env                    # Local settings and secrets (git-ignored, create it yourself)
 ├── src/
-│   ├── app.py              # FastAPI application: routers, startup (clients, DB, RAG graph), /demo mount
+│   ├── app.py              # FastAPI application: routers, startup (clients, DB, RAG graph), /demo mount (if enabled)
 │   ├── api/                # HTTP endpoints
 │   │   ├── health.py           # GET  /health
 │   │   ├── user_support.py     # POST /api/user-support: answer a user's question
@@ -269,7 +269,7 @@ All settings, with comments, are in [`values.yaml`](charts/user-support-assistan
 │   │   ├── clients.py          # Shared async clients (LLM / embedding API, Qdrant)
 │   │   └── logging_setup.py    # Logging with a per-request id
 │   └── demo/
-│       └── gradio_app.py   # Gradio chat page, served at /demo
+│       └── gradio_app.py   # Gradio chat page, served at /demo (off by default)
 ├── tests/                  # Unit tests (pytest), no external services needed
 │   ├── test_guard.py           # Prompt injection rules: attacks blocked, normal questions not
 │   ├── test_retrieve.py        # Step 3: number the found chunks, keep their metadata
@@ -298,7 +298,7 @@ All settings, with comments, are in [`values.yaml`](charts/user-support-assistan
 | [Knowledge base](src/kb/ingestion.py)           | Builds the knowledge base from two sources, the SciLifeLab Serve docs and the masked history tickets: crawl / load → chunk → embed → deploy.        |
 | [Request history](src/db/schema.sql)            | Saves every question to the user support API in Postgres: the question, whether it was blocked, the retrieved chunks and the suggested response. |
 | [Settings](src/core/config.py)                  | Reads settings and secrets from environment variables (`.env` locally).                                                                        |
-| [Gradio demo](src/demo/gradio_app.py)           | Chat page for trying the assistant in the browser, served at `/demo`.                                                                             |
+| [Gradio demo](src/demo/gradio_app.py)           | Chat page for trying the assistant in the browser, served at `/demo`. For local use only: it has no login, so it is off unless `ENABLE_DEMO=true`. |
 | [`Dockerfile`](Dockerfile)                      | Builds the app image (Python 3.12, the dependencies and `src/`) that runs as an unprivileged user.                                                |
 | [`docker-compose.yml`](docker-compose.yml)      | Runs the whole application locally: the app, Qdrant (vector database) and Postgres.                                                               |
 | [Helm chart](charts/user-support-assistant/)    | Deploys the app, Qdrant and Postgres to Kubernetes, reachable from outside through a Gateway API `HTTPRoute`.                                     |
