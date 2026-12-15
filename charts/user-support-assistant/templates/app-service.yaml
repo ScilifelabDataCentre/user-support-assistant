@@ -1,0 +1,15 @@
+# Fixed address of the app inside the cluster; the HTTPRoute sends user traffic here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "usa.componentName" (dict "root" . "component" "app") }}
+  labels:
+    {{- include "usa.labels" (dict "root" . "component" "app") | nindent 4 }}
+spec:
+  type: ClusterIP # Reachable inside the cluster only; from outside through the Gateway
+  selector:
+    {{- include "usa.selectorLabels" (dict "root" . "component" "app") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.app.port }}
+      targetPort: http

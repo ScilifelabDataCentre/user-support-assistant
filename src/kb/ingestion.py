@@ -26,7 +26,7 @@ Shared by both ingestions (embed_deploy()):
   Step 3. Embed (embed.py): add a vector to every chunk with the embedding model.
   Step 4. Deploy (deploy.py): put the embedded chunks, with their metadata, into the
           source's Qdrant collection, replacing what was there. The collection names
-          are set by hand in the settings (dev.env, see core/config.py); to keep the
+          are set by hand in the settings (.env, see core/config.py); to keep the
           collection of an earlier ingestion, give a new name there (e.g. with the
           date, "serve_guide_20261116") and restart the app before the next ingestion.
 

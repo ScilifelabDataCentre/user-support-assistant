@@ -1,4 +1,4 @@
--- Tables of the Postgres database (POSTGRES_DB in dev.env).
+-- Tables of the Postgres database (POSTGRES_DB in .env).
 -- Run at every startup by db/support_requests.py create_table(), so each statement
 -- must be safe to run again (IF NOT EXISTS).
 
