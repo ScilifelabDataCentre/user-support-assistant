@@ -14,9 +14,10 @@ ticket ID and the email ID from the ticketing system) and returns one JSON respo
   - sources: the metadata of those sections and tickets, each with its "number" in
     that list.
 
-POST /api/support/feedback takes a request_id, a rating ("up" or "down") and an
-optional comment, and saves them on that request's row; a re-submit for the same
-request_id overwrites the earlier feedback. 404 if there is no such request.
+POST /api/support/feedback takes a request_id, a rating ("up", "down", or null for no
+rating) and an optional comment, and saves them on that request's row; a re-submit for
+the same request_id overwrites the earlier feedback, so null also takes a rating back.
+404 if there is no such request.
 
 The answer comes from the LLM chat service (ai_agents/llm_chat.py), which runs the
 RAG graph built once at startup (see app.py). The endpoints are async, so one process
@@ -78,7 +79,10 @@ class FeedbackRequest(BaseModel):
     """Request body of POST /api/support/feedback."""
 
     request_id: int = Field(description="The request_id returned by POST /api/support/answer.")
-    rating: Literal["up", "down"] = Field(description='"up" (like) or "down" (dislike).')
+    # No default: a caller that forgets the rating gets a 422, rather than clear a saved one
+    rating: Literal["up", "down"] | None = Field(
+        description='"up" (like), "down" (dislike), or null: no rating (a comment only, or the rating taken back).'
+    )
     comment: str | None = Field(default=None, description="Optional comment from staff.")
 
 
@@ -86,7 +90,7 @@ class FeedbackResponse(BaseModel):
     """Response of POST /api/support/feedback: the feedback as saved."""
 
     request_id: int
-    rating: Literal["up", "down"]
+    rating: Literal["up", "down"] | None
     comment: str | None
     feedback_at: datetime
 
@@ -105,8 +109,8 @@ async def answer(body: AnswerRequest, request: Request):
 
 @router.post("/feedback", response_model=FeedbackResponse)
 async def feedback(body: FeedbackRequest, request: Request):
-    """Save a like (up) or dislike (down), and an optional comment, for one answer;
-    a re-submit overwrites the earlier feedback. 404 if there is no such request."""
+    """Save a like (up), dislike (down) or no rating (null), and an optional comment, for
+    one answer; a re-submit overwrites the earlier feedback. 404 if there is no such request."""
     postgres_pool = request.app.state.postgres_pool
     saved = await save_feedback(postgres_pool, body.request_id, body.rating, body.comment)
     if saved is None:

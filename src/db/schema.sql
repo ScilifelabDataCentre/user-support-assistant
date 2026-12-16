@@ -31,11 +31,11 @@ CREATE TABLE IF NOT EXISTS support_requests (
     suggested_response TEXT NOT NULL,
     created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
     -- Feedback from POST /api/support/feedback; a re-submit overwrites all three.
-    -- 'up' (like) or 'down' (dislike); NULL until rated
+    -- 'up' (like) or 'down' (dislike); NULL if not rated, or if the rating was taken back
     rating             TEXT CHECK (rating IN ('up', 'down')),
     -- Optional comment from staff
     feedback_comment   TEXT,
-    -- Time of the latest feedback
+    -- Time of the latest feedback, or of taking it back
     feedback_at        TIMESTAMPTZ
 );
 

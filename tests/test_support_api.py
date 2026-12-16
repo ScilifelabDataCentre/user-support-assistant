@@ -140,12 +140,40 @@ def test_feedback_resubmit_overwrites(client, pool):
     assert pool.rows[1]["feedback_comment"] is None
 
 
+def test_feedback_comment_without_rating_is_saved(client, pool):
+    client.post("/api/support/answer", json={"question": "How do I deploy a Shiny app?"})
+    body = {"request_id": 1, "rating": None, "comment": "Wrong link"}
+    response = client.post("/api/support/feedback", json=body)
+    assert response.status_code == 200
+    assert response.json()["rating"] is None
+    assert pool.rows[1]["rating"] is None
+    assert pool.rows[1]["feedback_comment"] == "Wrong link"
+
+
+def test_feedback_null_rating_takes_the_rating_back(client, pool):
+    client.post("/api/support/answer", json={"question": "How do I deploy a Shiny app?"})
+    client.post("/api/support/feedback", json={"request_id": 1, "rating": "up", "comment": "Good"})
+    body = {"request_id": 1, "rating": None, "comment": "Good"}
+    response = client.post("/api/support/feedback", json=body)
+    assert response.status_code == 200
+    assert pool.rows[1]["rating"] is None
+    assert pool.rows[1]["feedback_comment"] == "Good"
+
+
+def test_feedback_without_rating_field_is_422(client, pool):
+    client.post("/api/support/answer", json={"question": "How do I deploy a Shiny app?"})
+    client.post("/api/support/feedback", json={"request_id": 1, "rating": "up"})
+    response = client.post("/api/support/feedback", json={"request_id": 1, "comment": "Good"})
+    assert response.status_code == 422
+    assert pool.rows[1]["rating"] == "up"
+
+
 def test_feedback_unknown_request_is_404(client):
     response = client.post("/api/support/feedback", json={"request_id": 999, "rating": "up"})
     assert response.status_code == 404
 
 
-@pytest.mark.parametrize("rating", ["like", "UP", "", None])
+@pytest.mark.parametrize("rating", ["like", "UP", ""])
 def test_feedback_invalid_rating_is_422(client, rating):
     client.post("/api/support/answer", json={"question": "How do I deploy a Shiny app?"})
     response = client.post("/api/support/feedback", json={"request_id": 1, "rating": rating})

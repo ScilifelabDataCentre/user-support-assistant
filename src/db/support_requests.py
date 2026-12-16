@@ -64,7 +64,7 @@ async def save_request(pool, ticket_id, email_id, user_request, guardrail_blocke
 # ---------------------------- Step 3: save feedback --------------------------
 
 async def save_feedback(pool, request_id, rating, comment):
-    """Step 3: save the rating ("up" or "down") and comment (or None) on request
+    """Step 3: save the rating ("up", "down" or None) and comment (or None) on request
     request_id, overwriting earlier feedback; return the feedback as saved
     ({request_id, rating, comment, feedback_at}), or None if there is no such request."""
     async with pool.connection() as conn:

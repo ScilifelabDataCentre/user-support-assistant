@@ -291,7 +291,7 @@ All settings, with comments, are in [`values.yaml`](charts/user-support-assistan
 
 | Component                                       | Purpose                                                                                                                                           |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Support API](src/api/support.py)               | `POST /api/support/answer`: takes a user's question (and optionally a ticket ID and email ID) and returns a suggested answer with its sources and a `request_id`. `POST /api/support/feedback`: saves a like (`up`) or dislike (`down`) and an optional comment for that `request_id`. |
+| [Support API](src/api/support.py)               | `POST /api/support/answer`: takes a user's question (and optionally a ticket ID and email ID) and returns a suggested answer with its sources and a `request_id`. `POST /api/support/feedback`: saves a like (`up`), a dislike (`down`) or no rating (`null`), and an optional comment, for that `request_id`. |
 | [Ingestion API](src/api/ingestion.py)           | `POST /api/ingestion/serve-docs` and `POST /api/ingestion/tickets`: build the knowledge base collections in Qdrant.                               |
 | [Health API](src/api/health.py)                 | `GET /health`: returns `{"status": "ok"}` while the service is running.                                                                           |
 | [RAG graph](src/ai_agents/graph/rag_graph.py)   | LangGraph pipeline that answers a question: guard (block prompt injection) → retrieve (find chunks) → generate answer (LLM).                      |
