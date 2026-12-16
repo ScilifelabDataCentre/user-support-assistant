@@ -5,13 +5,13 @@ it, so its connections are reused and missing settings are reported before any w
 starts.
 
 Both clients are async (AsyncOpenAI, AsyncQdrantClient) and shared by the whole app:
-the RAG graph behind POST /api/user-support, which serves many questions at once (see
+the RAG graph behind POST /api/support/answer, which serves many questions at once (see
 ai_agents/graph/rag_graph.py), and the knowledge base ingestion (see kb/ingestion.py).
 Their calls must be awaited, and no sync client may be used next to them: a sync
 network call would block every request in the process.
 
 The Postgres connection pool (postgres_pool) is async too; db/ uses it to save each
-question to POST /api/user-support.
+question to POST /api/support/answer.
 """
 
 import warnings

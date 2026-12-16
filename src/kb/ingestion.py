@@ -35,7 +35,7 @@ memory, and only the Qdrant collection keeps them. So no copy of the ticket text
 left on the machine that runs the service; if the deploy fails, the ingestion is run again.
 
 Async: an ingestion runs in the web service's event loop, next to the questions
-(POST /api/user-support), with the app's shared async clients. While it waits on the
+(POST /api/support/answer), with the app's shared async clients. While it waits on the
 network (crawl, embed, deploy) the questions are served as usual. Load and chunk do not
 wait on the network but compute, so they run in a worker thread (asyncio.to_thread);
 run in the event loop, they would stop every question until done.
