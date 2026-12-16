@@ -84,7 +84,7 @@ docker build -t user-support-assistant:local .
 kubectl create namespace user-support
 
 # 3. Create the Secret with the passwords and API keys: replace ... with the values in .env
-kubectl create secret generic user-support-assistant-secrets -n user-support --from-literal=OPENLLM_API_KEY=... --from-literal=QDRANT_API_KEY=... --from-literal=POSTGRES_PASSWORD=...
+kubectl create secret generic user-support-assistant-secrets -n user-support --from-literal=OPENLLM_API_KEY=... --from-literal=QDRANT_API_KEY=... --from-literal=POSTGRES_PASSWORD=... --from-literal=SERVICE_API_KEY=... --from-literal=SERVICE_ADMIN_API_KEY=...
 
 # 4. Install the chart
 helm upgrade --install user-support-assistant charts/user-support-assistant -n user-support -f charts/user-support-assistant/values-local.yaml
@@ -200,7 +200,9 @@ Qdrant and Postgres get no route from outside the cluster, and a NetworkPolicy l
 kubectl create secret generic user-support-assistant-secrets \
   --from-literal=OPENLLM_API_KEY=... \
   --from-literal=QDRANT_API_KEY=... \
-  --from-literal=POSTGRES_PASSWORD=...
+  --from-literal=POSTGRES_PASSWORD=... \
+  --from-literal=SERVICE_API_KEY=... \
+  --from-literal=SERVICE_ADMIN_API_KEY=...
 
 # 2. Set the Gateway, hostname and allowed IPs: copy the gateway section of values.yaml to my-values.yaml
 #    and fill in the values from the cluster admins
