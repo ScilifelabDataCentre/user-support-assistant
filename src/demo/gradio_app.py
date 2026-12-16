@@ -9,7 +9,8 @@ Single-turn only: the page looks like a chat, but each question is answered on i
 The RAG graph and POST /api/support/answer take one question and no chat history, so a
 follow-up such as "What about Shiny?" is retrieved and answered without the earlier turns.
 
-The demo is for people. Other services call POST /api/support/answer, not Gradio's own API.
+The demo is for local use only: it has no login, so it is off unless ENABLE_DEMO=true.
+Other services call POST /api/user-support, not Gradio's own API.
 """
 
 import gradio as gr

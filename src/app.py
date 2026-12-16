@@ -8,7 +8,7 @@ Endpoints:
   POST /api/support/answer        answer a user's question with RAG (see api/support.py)
   POST /api/support/feedback      save a like or dislike for one answer (see api/support.py)
   GET  /demo             Gradio chat page to try the assistant (see demo/gradio_app.py;
-                         off when ENABLE_DEMO=false)
+                         off by default, on when ENABLE_DEMO=true)
 
 Start it from the repo root with:  python main.py
 API docs (to try the endpoints): http://127.0.0.1:8000/docs

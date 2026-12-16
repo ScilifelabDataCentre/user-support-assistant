@@ -1,0 +1,17 @@
+User Support Assistant is installed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+
+Check that the pods run:
+  kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+
+Read the app's logs:
+  kubectl logs -n {{ .Release.Namespace }} -f deploy/{{ include "usa.componentName" (dict "root" . "component" "app") }}
+{{- if .Values.gateway.enabled }}
+
+Open the app (once the Gateway routes it):
+{{- range .Values.gateway.hostnames }}
+  https://{{ . }}/docs
+{{- end }}
+{{- end }}
+
+Or reach it without the Gateway, at http://127.0.0.1:8000/docs:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "usa.componentName" (dict "root" . "component" "app") }} 8000:{{ .Values.app.port }}
