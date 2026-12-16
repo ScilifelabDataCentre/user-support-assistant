@@ -7,7 +7,7 @@ Endpoints:
                                   of masked tickets (see api/ingestion.py)
   POST /api/user-support answer a user's question with RAG (see api/user_support.py)
   GET  /demo             Gradio chat page to try the assistant (see demo/gradio_app.py;
-                         off when ENABLE_DEMO=false)
+                         off by default, on when ENABLE_DEMO=true)
 
 The /api endpoints need an API key in the header "Authorization: Bearer <API key>"
 (see api/auth.py): POST /api/user-support SERVICE_API_KEY, the ingestion endpoints

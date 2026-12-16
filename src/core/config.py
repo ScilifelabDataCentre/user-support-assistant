@@ -1,7 +1,7 @@
 """Project settings, read from environment variables.
 
-Locally they are loaded from .env at the repo root (or the file named by ENV_FILE);
-real environment variables take precedence over the file.
+Locally they are loaded from .env at the repo root (or the file named by ENV_FILE).
+In deployment, set them as real environment variables; those take precedence over the file.
 """
 
 import os
@@ -19,7 +19,7 @@ LLM_MODEL = os.getenv("LLM_MODEL")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL")
 # Max requests one process sends to the LLM / embedding API at once
 OPENLLM_MAX_CONCURRENCY = int(os.getenv("OPENLLM_MAX_CONCURRENCY", "20"))
-# Log the full prompts (debugging only)
+# Log the full prompt sent to the LLM; set SHOW_PROMPT=true in .env for debugging
 SHOW_PROMPT = os.getenv("SHOW_PROMPT", "false").lower() == "true"
 
 # Qdrant
@@ -42,8 +42,11 @@ SERVICE_ADMIN_API_KEY = os.getenv("SERVICE_ADMIN_API_KEY")  # /api/ingestion/...
 # Web server (used by main.py)
 HOST = os.getenv("HOST")
 PORT = os.getenv("PORT")
-RELOAD = os.getenv("RELOAD", "false").lower() == "true"  # restart on code changes (development)
-ENABLE_DEMO = os.getenv("ENABLE_DEMO", "true").lower() == "true"  # Gradio demo page at /demo
+# Restart the server when code changes; set RELOAD=true in .env for development
+RELOAD = os.getenv("RELOAD", "false").lower() == "true"
+# Serve the Gradio demo page at /demo (see src/demo/gradio_app.py). Off by default, because
+# the page has no login; set ENABLE_DEMO=true in .env for local use only
+ENABLE_DEMO = os.getenv("ENABLE_DEMO", "false").lower() == "true"
 
 
 def require(*names):

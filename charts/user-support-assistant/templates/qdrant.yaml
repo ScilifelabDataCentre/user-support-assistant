@@ -1,0 +1,90 @@
+# Qdrant, the vector database (the "qdrant" service of docker-compose.yml).
+#
+# Steps:
+#   1. Service: fixed address inside the cluster (http://<release>-qdrant:6333), used by the app
+#   2. StatefulSet: one Qdrant pod with its own persistent disk (like the qdrant_data volume),
+#      started with the API key from the Secret, as a non-root user
+{{- if .Values.qdrant.enabled }}
+{{- $name := include "usa.componentName" (dict "root" . "component" "qdrant") }}
+# Step 1: Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "usa.labels" (dict "root" . "component" "qdrant") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "usa.selectorLabels" (dict "root" . "component" "qdrant") | nindent 4 }}
+  ports:
+    - name: http
+      port: 6333
+      targetPort: http
+---
+# Step 2: StatefulSet
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "usa.labels" (dict "root" . "component" "qdrant") | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "usa.selectorLabels" (dict "root" . "component" "qdrant") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "usa.selectorLabels" (dict "root" . "component" "qdrant") | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # The user of the "-unprivileged" Qdrant image
+        runAsGroup: 1000
+        fsGroup: 1000 # Makes the disk writable for that user
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: qdrant
+          image: "{{ .Values.qdrant.image.repository }}:{{ .Values.qdrant.image.tag }}"
+          ports:
+            - name: http
+              containerPort: 6333
+          env:
+            - name: QDRANT__SERVICE__API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: QDRANT_API_KEY
+          readinessProbe: # /readyz needs no API key
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 20
+          volumeMounts:
+            - name: data
+              mountPath: /qdrant/storage
+          resources:
+            {{- toYaml .Values.qdrant.resources | nindent 12 }}
+          securityContext:
+            {{- include "usa.containerSecurityContext" . | nindent 12 }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with .Values.qdrant.storage.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.qdrant.storage.size }}
+{{- end }}
