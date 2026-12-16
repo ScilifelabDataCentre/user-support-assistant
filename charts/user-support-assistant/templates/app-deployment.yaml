@@ -81,6 +81,16 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.existingSecret }}
                   key: POSTGRES_PASSWORD
+            - name: SERVICE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: SERVICE_API_KEY
+            - name: SERVICE_ADMIN_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: SERVICE_ADMIN_API_KEY
           # Step 4: Check that it runs with GET /health
           startupProbe: # Up to 2.5 minutes to start, before the other two probes begin
             httpGet:
