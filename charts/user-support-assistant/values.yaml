@@ -28,6 +28,7 @@ existingSecret: user-support-assistant-secrets
 config:
   OPENLLM_BASE_URL: https://openllm.scilifelab.se/api
   LLM_MODEL: Qwen/Qwen3.8-27B
+  LLM_ENABLE_THINKING: "false" # Let the LLM think before it answers: slower (~10 s before the first word)
   EMBEDDING_MODEL: bge-m3
   OPENLLM_MAX_CONCURRENCY: "20"
   QDRANT_SERVE_GUIDE_COLLECTION: serve_guide_20261116

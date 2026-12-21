@@ -4,15 +4,26 @@
   POST /api/support/feedback  record a like (up) or dislike (down) for one answer
 
 POST /api/support/answer takes the user's question as a string (and optionally the
-ticket ID and the email ID from the ticketing system) and returns one JSON response
-(no streaming):
-  - request_id: the id of the saved request (a support_requests row); the front end
-    sends it to POST /api/support/feedback. null if the request could not be saved;
-  - answer: the full RAG-generated answer, followed by a "Sources:" list of the
-    documentation sections (with their links) and history tickets (ticket ID, subject,
-    subcategory) it uses, numbered 1..n;
-  - sources: the metadata of those sections and tickets, each with its "number" in
-    that list.
+ticket ID and the email ID from the ticketing system) and streams the answer as
+Server-Sent Events (text/event-stream), each with a JSON "data":
+  1. "token" events, {"text": "..."}: the draft answer, piece by piece, as the LLM
+     writes it. The draft has the LLM's [n] citations and no "Sources:" list. A
+     question blocked as prompt injection has none;
+  2. one "done" event (AnswerResponse), last:
+     - request_id: the id of the saved request (a support_requests row); the front
+       end sends it to POST /api/support/feedback. null if the request could not be
+       saved;
+     - answer: the full RAG-generated answer, which replaces the draft: its citations
+       removed and followed by a "Sources:" list of the documentation sections (with
+       their links) and history tickets (ticket ID, subject, subcategory) it uses,
+       numbered 1..n;
+     - sources: the metadata of those sections and tickets, each with its "number" in
+       that list.
+  Or, instead of "done", one "error" event, {"message": "..."}, if answering failed
+  (e.g. the LLM or Qdrant is unavailable): the stream has started with status 200, so
+  the error cannot be an HTTP status. An invalid body is still a 422, before the stream.
+FastAPI also sends a ": ping" comment every 15 s while nothing else is sent (e.g. while
+the chunks are retrieved), and the headers that keep proxies from buffering the stream.
 
 POST /api/support/feedback takes a request_id, a rating ("up", "down", or null for no
 rating) and an optional comment, and saves them on that request's row; a re-submit for
@@ -24,16 +35,26 @@ RAG graph built once at startup (see app.py). The endpoints are async, so one pr
 serves many questions at once: nothing they call may block (no sync network calls).
 """
 
+import asyncio
+import logging
+from collections.abc import AsyncIterable
+from contextlib import aclosing
 from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, status
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field
 
-from ai_agents.llm_chat import llm_chat
+from ai_agents.llm_chat import llm_chat_stream
 from db.support_requests import save_feedback
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/support", tags=["support"])
+
+# The message of the "error" event; the cause is in the server log, not sent to the user
+ANSWER_ERROR = "The assistant could not answer. Please try again."
 
 
 class AnswerRequest(BaseModel):
@@ -64,8 +85,14 @@ class Source(BaseModel):
     subject: str | None = Field(default=None, description="Subject of the ticket.")
 
 
+class TokenEvent(BaseModel):
+    """Data of a "token" event of POST /api/support/answer."""
+
+    text: str = Field(description="The next piece of the draft answer.")
+
+
 class AnswerResponse(BaseModel):
-    """Response of POST /api/support/answer."""
+    """Data of the "done" event of POST /api/support/answer: the final answer."""
 
     request_id: int | None = Field(
         description="ID of this request; send it to POST /api/support/feedback. "
@@ -73,6 +100,12 @@ class AnswerResponse(BaseModel):
     )
     answer: str = Field(description='The full answer, followed by its "Sources:" list.')
     sources: list[Source] = Field(description="Metadata of the sections and tickets the answer uses.")
+
+
+class ErrorEvent(BaseModel):
+    """Data of the "error" event of POST /api/support/answer."""
+
+    message: str = Field(description="What went wrong, for the user.")
 
 
 class FeedbackRequest(BaseModel):
@@ -95,16 +128,32 @@ class FeedbackResponse(BaseModel):
     feedback_at: datetime
 
 
-@router.post("/answer", response_model=AnswerResponse)
-async def answer(body: AnswerRequest, request: Request):
-    """Answer the user's question with the RAG-generated response and its sources;
-    the request and its answer are saved in Postgres (support_requests table)."""
+@router.post("/answer", response_class=EventSourceResponse)
+async def answer(body: AnswerRequest, request: Request) -> AsyncIterable[ServerSentEvent]:
+    """Answer the user's question, streamed as Server-Sent Events: "token" events
+    ({"text"}) with the draft answer, then one "done" event ({"request_id", "answer",
+    "sources"}) with the final answer and its sources, or one "error" event
+    ({"message"}) if answering failed. The request and its answer are saved in
+    Postgres (support_requests table) before the "done" event."""
     rag_graph = request.app.state.rag_graph
     postgres_pool = request.app.state.postgres_pool
-    request_id, answer_text, sources = await llm_chat(
-        rag_graph, body.question, postgres_pool, body.ticket_id, body.email_id
-    )
-    return AnswerResponse(request_id=request_id, answer=answer_text, sources=sources)
+    events = llm_chat_stream(rag_graph, body.question, postgres_pool, body.ticket_id, body.email_id)
+    try:
+        # aclosing: if the client goes away (e.g. the user stops the answer), the graph
+        # run and its LLM request are closed at once, not when garbage collected
+        async with aclosing(events):
+            async for event, data in events:
+                if event == "token":
+                    yield ServerSentEvent(event="token", data=TokenEvent(text=data))
+                elif event == "done":
+                    yield ServerSentEvent(event="done", data=AnswerResponse(**data))
+    except asyncio.CancelledError:
+        # The client went away: nothing more can be sent, and the request is not saved
+        logger.info("Client disconnected: answer stopped")
+        raise
+    except Exception:
+        logger.exception("Could not answer the question")
+        yield ServerSentEvent(event="error", data=ErrorEvent(message=ANSWER_ERROR))
 
 
 @router.post("/feedback", response_model=FeedbackResponse)

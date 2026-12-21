@@ -25,7 +25,8 @@ Graph:
 
 build_rag_graph() is called once, at startup (see app.py), with the shared async API
 clients (core/clients.py); llm_chat.py runs the compiled graph for each question with
-ainvoke(). The whole path is async: nothing on it may block (no sync network calls).
+astream(), so the answer's tokens (Step 5) reach the user as they are written. The
+whole path is async: nothing on it may block (no sync network calls).
 """
 
 import asyncio

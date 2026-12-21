@@ -1,14 +1,25 @@
-"""Tests for the steps of the generate_answer node that only compute
-(ai_agents/nodes/generate_answer.py): the prompt (Step 4) and the "Sources:" list
-(Step 6). The LLM call (Step 5) is not tested."""
+"""Tests for the generate_answer node (ai_agents/nodes/generate_answer.py): the prompt
+(Step 4), the streamed LLM call (Step 5) and the "Sources:" list (Step 6). No LLM is
+used: FakeOpenAIClient streams fixed pieces of an answer."""
+
+import asyncio
+from functools import partial
+from types import SimpleNamespace
+
+import pytest
+from langgraph.graph import END, START, StateGraph
 
 from ai_agents.nodes.generate_answer import (
     add_sources,
     build_prompt,
+    call_llm,
     cited_numbers,
+    generate_answer,
     remove_citations,
 )
 from ai_agents.prompts.generate_answer_prompt import NO_CHUNKS, SYSTEM_PROMPT
+from ai_agents.state import RagState
+from core import config
 
 DOCS_CHUNK = {
     "number": 1,
@@ -107,3 +118,83 @@ def test_add_sources_nothing_cited_gives_no_sources_list():
     answer, sources = add_sources("I could not find the answer.", [DOCS_CHUNK])
     assert answer == "I could not find the answer."
     assert sources == []
+
+
+# ---------------------------- Step 5: call the LLM ---------------------------
+
+def stream_chunk(text):
+    """One chunk of a streamed chat completion, with text as its content."""
+    delta = SimpleNamespace(content=text)
+    return SimpleNamespace(choices=[SimpleNamespace(delta=delta)])
+
+
+class FakeStream:
+    """The async iterator chat.completions.create(stream=True) returns."""
+
+    def __init__(self, pieces):
+        self.pieces = pieces
+
+    async def __aiter__(self):
+        # A role-only chunk and a usage-only chunk, as some servers send
+        yield stream_chunk(None)
+        for piece in self.pieces:
+            yield stream_chunk(piece)
+        yield SimpleNamespace(choices=[])
+
+
+class FakeOpenAIClient:
+    """The AsyncOpenAI methods call_llm uses; the answer comes in fixed pieces."""
+
+    def __init__(self, pieces):
+        self.pieces = pieces
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+    def with_options(self, **options):
+        return self
+
+    async def create(self, **request):
+        assert request["stream"] is True
+        self.request = request
+        return FakeStream(self.pieces)
+
+
+def test_call_llm_streams_pieces_and_returns_stripped_answer():
+    client = FakeOpenAIClient(["\n\nUse the", " form [1].\n"])
+    tokens = []
+    answer = asyncio.run(call_llm([], client, asyncio.Semaphore(1), on_token=tokens.append))
+    assert tokens == ["\n\nUse the", " form [1].\n"]
+    assert answer == "Use the form [1]."
+
+
+@pytest.mark.parametrize("enable_thinking", [False, True])
+def test_call_llm_sends_the_thinking_setting(monkeypatch, enable_thinking):
+    monkeypatch.setattr(config, "LLM_ENABLE_THINKING", enable_thinking)
+    client = FakeOpenAIClient(["Use the form."])
+    asyncio.run(call_llm([], client, asyncio.Semaphore(1)))
+    assert client.request["extra_body"] == {"chat_template_kwargs": {"enable_thinking": enable_thinking}}
+
+
+def test_generate_answer_node_writes_tokens_to_the_graph_stream():
+    client = FakeOpenAIClient(["Click", " Create. [1]"])
+    graph = StateGraph(RagState)
+    graph.add_node("generate_answer",
+                   partial(generate_answer, openai_client=client, openllm_semaphore=asyncio.Semaphore(1)))
+    graph.add_edge(START, "generate_answer")
+    graph.add_edge("generate_answer", END)
+    rag_graph = graph.compile()
+
+    async def run():
+        tokens = []
+        final_state = None
+        state = {"question": "How do I create an app?", "chunks": [DOCS_CHUNK]}
+        async for mode, chunk in rag_graph.astream(state, stream_mode=["custom", "values"]):
+            if mode == "custom":
+                tokens.append(chunk["token"])
+            else:
+                final_state = chunk
+        return tokens, final_state
+
+    tokens, final_state = asyncio.run(run())
+    assert tokens == ["Click", " Create. [1]"]
+    assert final_state["answer"].startswith("Click Create.\n\nSources:\n[1] ")
+    assert final_state["sources"][0]["number"] == 1

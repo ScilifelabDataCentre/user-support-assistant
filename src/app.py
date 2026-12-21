@@ -5,7 +5,8 @@ Endpoints:
   POST /api/ingestion/serve-docs  start a Serve docs ingestion (see api/ingestion.py)
   POST /api/ingestion/tickets     start a history tickets ingestion from an uploaded zip
                                   of masked tickets (see api/ingestion.py)
-  POST /api/support/answer        answer a user's question with RAG (see api/support.py)
+  POST /api/support/answer        answer a user's question with RAG, streamed as
+                                  Server-Sent Events (see api/support.py)
   POST /api/support/feedback      save a like or dislike for one answer (see api/support.py)
   GET  /demo             Gradio chat page to try the assistant (see demo/gradio_app.py;
                          off by default, on when ENABLE_DEMO=true)

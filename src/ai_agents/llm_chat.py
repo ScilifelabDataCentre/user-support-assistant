@@ -1,10 +1,19 @@
 """LLM chat service: what POST /api/support/answer calls to answer a question.
 
-llm_chat() runs the RAG graph (graph/rag_graph.py, built once at startup in app.py) for one
-question and returns the answer with its sources, so the API does not need to know
-the graph's state. Given the Postgres pool, it also saves the request and what the
-graph did with it as one row of the support_requests table (db/support_requests.py),
-and returns that row's id: the request_id the front end sends with its feedback.
+llm_chat_stream() runs the RAG graph (graph/rag_graph.py, built once at startup in
+app.py) for one question and yields the answer as it is written, so the API does not
+need to know the graph's state:
+
+  1. ("token", text): a piece of the draft answer, while the LLM writes it (Step 5).
+     The draft still has the LLM's [n] citations and no "Sources:" list. A blocked
+     question has no tokens.
+  2. ("done", {"request_id", "answer", "sources"}): once, at the end: the final answer
+     (citations removed, "Sources:" list added, Step 6), which replaces the draft.
+
+Before the "done" event, given the Postgres pool, it saves the request and what the
+graph did with it as one row of the support_requests table (db/support_requests.py);
+request_id is that row's id: the id the front end sends with its feedback. A request
+stopped before the end (the client went away, or an error) is not saved.
 """
 
 import logging
@@ -14,6 +23,11 @@ from ai_agents.nodes.retrieve import CHUNK_METADATA_FIELDS
 from db.support_requests import save_request
 
 logger = logging.getLogger(__name__)
+
+# The stream modes of the graph run: "custom" for the tokens the generate_answer
+# node writes, "values" for the state after each node (the last one is the final state)
+STREAM_MODES = ["custom", "values"]
+
 
 def retrieved_chunks_record(final_state):
     """All chunks given to the LLM with the prompt, as stored in
@@ -55,16 +69,27 @@ async def save_chat(postgres_pool, ticket_id, email_id, question, final_state):
     return row_id
 
 
-async def llm_chat(rag_graph, question, postgres_pool=None, ticket_id=None, email_id=None):
-    """Answer one question with the RAG graph; return (request_id, answer, sources):
-    the id of the saved support_requests row (None without postgres_pool, or if the
-    save failed), the full LLM answer followed by its "Sources:" list, and the
-    metadata of the chunks it cites (empty when it cites none).
+async def llm_chat_stream(rag_graph, question, postgres_pool=None, ticket_id=None, email_id=None):
+    """Answer one question with the RAG graph; yield ("token", text) for each piece of
+    the draft answer, then ("done", {"request_id", "answer", "sources"}): the id of the
+    saved support_requests row (None without postgres_pool, or if the save failed),
+    the full answer followed by its "Sources:" list, and the metadata of the chunks it
+    cites (empty when it cites none). An error in the graph is raised.
     Async: while it waits on the network, the process serves other questions."""
     start = time.perf_counter()
-    final_state = await rag_graph.ainvoke({"question": question})
+    final_state = None
+    async for mode, chunk in rag_graph.astream({"question": question}, stream_mode=STREAM_MODES):
+        if mode == "custom":
+            yield "token", chunk["token"]
+        elif mode == "values":
+            final_state = chunk
     logger.info("Question answered in %.1fs", time.perf_counter() - start)
+
     request_id = None
     if postgres_pool is not None:
         request_id = await save_chat(postgres_pool, ticket_id, email_id, question, final_state)
-    return request_id, final_state["answer"], final_state["sources"]
+    yield "done", {
+        "request_id": request_id,
+        "answer": final_state["answer"],
+        "sources": final_state["sources"],
+    }
