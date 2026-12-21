@@ -21,7 +21,8 @@ Server-Sent Events (text/event-stream), each with a JSON "data":
        that list.
   Or, instead of "done", one "error" event, {"message": "..."}, if answering failed
   (e.g. the LLM or Qdrant is unavailable): the stream has started with status 200, so
-  the error cannot be an HTTP status. An invalid body is still a 422, before the stream.
+  the error cannot be an HTTP status. An invalid body (e.g. an empty question, or one
+  longer than MAX_QUESTION_LENGTH characters) is still a 422, before the stream.
 FastAPI also sends a ": ping" comment every 15 s while nothing else is sent (e.g. while
 the chunks are retrieved), and the headers that keep proxies from buffering the stream.
 
@@ -55,12 +56,22 @@ router = APIRouter(prefix="/support", tags=["support"])
 
 # The message of the "error" event; the cause is in the server log, not sent to the user
 ANSWER_ERROR = "The assistant could not answer. Please try again."
+# Longest question accepted (characters); longer gets a 422. The question is embedded
+# whole by EMBEDDING_MODEL (bge-m3: at most 8192 tokens, a longer input is an error).
+# Measured: English ~3.7 characters per token, Swedish ~4.4, logs and URLs ~2.4, so
+# 15,000 characters of logs are ~6,300 tokens. The front end has the same limit
+# (MAX_QUESTION_LENGTH in src/lib/constants.ts of user-support-assistant-frontend)
+MAX_QUESTION_LENGTH = 15_000
 
 
 class AnswerRequest(BaseModel):
     """Request body of POST /api/support/answer."""
 
-    question: str = Field(min_length=1, description="The user's question.")
+    question: str = Field(
+        min_length=1,
+        max_length=MAX_QUESTION_LENGTH,
+        description=f"The user's question, at most {MAX_QUESTION_LENGTH:,} characters.",
+    )
     ticket_id: str | None = Field(default=None, description="Ticket ID from the ticketing system, if any.")
     email_id: str | None = Field(default=None, description="ID of the customer email within the ticket, if any.")
 

@@ -184,6 +184,21 @@ def test_answer_empty_question_is_422(client):
     assert response.status_code == 422
 
 
+def test_answer_question_at_the_length_limit_is_answered(client):
+    question = "x" * support.MAX_QUESTION_LENGTH
+    response = client.post("/api/support/answer", json={"question": question})
+    assert response.status_code == 200
+    assert done_data(response)["answer"] == ANSWER
+
+
+def test_answer_too_long_question_is_422_and_not_saved(client, pool):
+    question = "x" * (support.MAX_QUESTION_LENGTH + 1)
+    response = client.post("/api/support/answer", json={"question": question})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "String should have at most 15000 characters"
+    assert pool.rows == {}
+
+
 def test_old_user_support_path_is_gone(client):
     response = client.post("/api/user-support", json={"question": "Hi"})
     assert response.status_code == 404
