@@ -3,10 +3,10 @@
 app.py mounts it on the FastAPI app at /demo, so it runs in the same process as the
 API (one command: python main.py) and is served at http://127.0.0.1:8000/demo.
 
-It answers with the same LLM chat service as POST /api/user-support (ai_agents/llm_chat.py)
+It answers with the same LLM chat service as POST /api/support/answer (ai_agents/llm_chat.py)
 and the RAG graph built once at startup, so the demo shows exactly what the API returns.
 Single-turn only: the page looks like a chat, but each question is answered on its own.
-The RAG graph and POST /api/user-support take one question and no chat history, so a
+The RAG graph and POST /api/support/answer take one question and no chat history, so a
 follow-up such as "What about Shiny?" is retrieved and answered without the earlier turns.
 
 The demo is for local use only: it has no login, so it is off unless ENABLE_DEMO=true.
@@ -36,7 +36,7 @@ def build_demo(app):
         rag_graph = app.state.rag_graph
         # Saved in Postgres like the API's questions, without a ticket ID
         postgres_pool = app.state.postgres_pool
-        answer_text, _sources = await llm_chat(rag_graph, message, postgres_pool)
+        _request_id, answer_text, _sources = await llm_chat(rag_graph, message, postgres_pool)
         return answer_text
 
     demo = gr.ChatInterface(

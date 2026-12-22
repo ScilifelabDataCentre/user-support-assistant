@@ -241,10 +241,10 @@ All settings, with comments, are in [`values.yaml`](charts/user-support-assistan
 │   ├── api/                # HTTP endpoints
 │   │   ├── auth.py             # API key check of the /api endpoints
 │   │   ├── health.py           # GET  /health
-│   │   ├── user_support.py     # POST /api/user-support: answer a user's question
+│   │   ├── support.py          # POST /api/support/answer and /feedback: answer a question, rate an answer
 │   │   └── ingestion.py        # POST /api/ingestion/...: build the knowledge base collections
 │   ├── ai_agents/          # RAG graph (LangGraph) that answers questions
-│   │   ├── llm_chat.py         # llm_chat(): run the graph for one question, return answer + sources
+│   │   ├── llm_chat.py         # llm_chat(): run the graph for one question, return request id + answer + sources
 │   │   ├── state.py            # RagState: data passed between the nodes
 │   │   ├── graph/
 │   │   │   └── rag_graph.py    # build_rag_graph(): the RAG steps and how the nodes connect
@@ -266,7 +266,7 @@ All settings, with comments, are in [`values.yaml`](charts/user-support-assistan
 │   │       └── chunk.py            # One ticket = one chunk
 │   ├── db/                 # Persistent storage in Postgres
 │   │   ├── schema.sql          # Tables, created at startup
-│   │   └── support_requests.py # Save each request to POST /api/user-support
+│   │   └── support_requests.py # Save each request to POST /api/support/answer, and its feedback
 │   ├── core/               # Setup shared by the rest of the code
 │   │   ├── config.py           # Settings from environment variables (.env locally)
 │   │   ├── clients.py          # Shared async clients (LLM / embedding API, Qdrant)
@@ -294,7 +294,7 @@ All settings, with comments, are in [`values.yaml`](charts/user-support-assistan
 
 | Component                                       | Purpose                                                                                                                                           |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [User support API](src/api/user_support.py)     | `POST /api/user-support`: takes a user's question (and optionally a ticket ID) and returns a suggested answer with its sources.                   |
+| [Support API](src/api/support.py)               | `POST /api/support/answer`: takes a user's question (and optionally a ticket ID and email ID) and returns a suggested answer with its sources and a `request_id`. `POST /api/support/feedback`: saves a like (`up`), a dislike (`down`) or no rating (`null`), and an optional comment, for that `request_id`. |
 | [Ingestion API](src/api/ingestion.py)           | `POST /api/ingestion/serve-docs` and `POST /api/ingestion/tickets`: build the knowledge base collections in Qdrant.                               |
 | [Health API](src/api/health.py)                 | `GET /health`: returns `{"status": "ok"}` while the service is running.                                                                           |
 | [RAG graph](src/ai_agents/graph/rag_graph.py)   | LangGraph pipeline that answers a question: guard (block prompt injection) → retrieve (find chunks) → generate answer (LLM).                      |

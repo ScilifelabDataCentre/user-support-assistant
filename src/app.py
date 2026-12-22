@@ -5,7 +5,8 @@ Endpoints:
   POST /api/ingestion/serve-docs  start a Serve docs ingestion (see api/ingestion.py)
   POST /api/ingestion/tickets     start a history tickets ingestion from an uploaded zip
                                   of masked tickets (see api/ingestion.py)
-  POST /api/user-support answer a user's question with RAG (see api/user_support.py)
+  POST /api/support/answer        answer a user's question with RAG (see api/support.py)
+  POST /api/support/feedback      save a like or dislike for one answer (see api/support.py)
   GET  /demo             Gradio chat page to try the assistant (see demo/gradio_app.py;
                          off by default, on when ENABLE_DEMO=true)
 
@@ -42,9 +43,9 @@ async def lifespan(app):
     # one process serves many requests at once; missing settings stop the app at startup.
     app.state.openai_client = openai_client()
     app.state.qdrant_client = qdrant_client()
-    # The RAG graph behind POST /api/user-support, built once with the shared clients.
+    # The RAG graph behind POST /api/support/answer, built once with the shared clients.
     app.state.rag_graph = build_rag_graph(app.state.openai_client, app.state.qdrant_client)
-    # Postgres connection pool, used to save every question and its answer (see db/).
+    # Postgres connection pool, used to save every question, its answer and its feedback (see db/).
     app.state.postgres_pool = postgres_pool()
     # Open the pool; startup fails if the database is not reachable within 10 s.
     await app.state.postgres_pool.open(wait=True, timeout=10)
@@ -58,7 +59,7 @@ async def lifespan(app):
 
 # The sections of the API docs page, in the order they are shown.
 tags_metadata = [
-    {"name": "user-support"},
+    {"name": "support"},
     {"name": "admin"},
     {"name": "system"},
 ]

@@ -1,9 +1,10 @@
-"""LLM chat service: what the user support API calls to answer a question.
+"""LLM chat service: what POST /api/support/answer calls to answer a question.
 
 llm_chat() runs the RAG graph (graph/rag_graph.py, built once at startup in app.py) for one
 question and returns the answer with its sources, so the API does not need to know
 the graph's state. Given the Postgres pool, it also saves the request and what the
-graph did with it as one row of the support_requests table (db/support_requests.py).
+graph did with it as one row of the support_requests table (db/support_requests.py),
+and returns that row's id: the request_id the front end sends with its feedback.
 """
 
 import logging
@@ -31,13 +32,15 @@ def retrieved_chunks_record(final_state):
     return records
 
 
-async def save_chat(postgres_pool, ticket_id, question, final_state):
-    """Save the request and its answer as one support_requests row. A database error
-    is logged, not raised: the user still gets the answer."""
+async def save_chat(postgres_pool, ticket_id, email_id, question, final_state):
+    """Save the request and its answer as one support_requests row; return its id. A
+    database error is logged, not raised, and gives None: the user still gets the
+    answer, but cannot give feedback on it."""
     try:
         row_id = await save_request(
             postgres_pool,
             ticket_id=ticket_id,
+            email_id=email_id,
             user_request=question,
             guardrail_blocked=final_state["blocked"],
             # TODO: set from the graph state once the query rewriter node exists
@@ -47,18 +50,21 @@ async def save_chat(postgres_pool, ticket_id, question, final_state):
         )
     except Exception:
         logger.exception("Could not save the request to Postgres")
-        return
+        return None
     logger.info("Request saved as support_requests id %d", row_id)
+    return row_id
 
 
-async def llm_chat(rag_graph, question, postgres_pool=None, ticket_id=None):
-    """Answer one question with the RAG graph; return (answer, sources): the full LLM
-    answer followed by its "Sources:" list, and the metadata of the chunks it cites
-    (empty when it cites none). With postgres_pool, the request is saved too.
+async def llm_chat(rag_graph, question, postgres_pool=None, ticket_id=None, email_id=None):
+    """Answer one question with the RAG graph; return (request_id, answer, sources):
+    the id of the saved support_requests row (None without postgres_pool, or if the
+    save failed), the full LLM answer followed by its "Sources:" list, and the
+    metadata of the chunks it cites (empty when it cites none).
     Async: while it waits on the network, the process serves other questions."""
     start = time.perf_counter()
     final_state = await rag_graph.ainvoke({"question": question})
     logger.info("Question answered in %.1fs", time.perf_counter() - start)
+    request_id = None
     if postgres_pool is not None:
-        await save_chat(postgres_pool, ticket_id, question, final_state)
-    return final_state["answer"], final_state["sources"]
+        request_id = await save_chat(postgres_pool, ticket_id, email_id, question, final_state)
+    return request_id, final_state["answer"], final_state["sources"]
