@@ -15,11 +15,15 @@
 #   OPENLLM_API_KEY    the LLM / embedding API key
 #   QDRANT_API_KEY     the API key of Qdrant (Qdrant is started with it, the app uses it)
 #   POSTGRES_PASSWORD  the password of Postgres (Postgres is created with it, the app uses it)
+#   SERVICE_API_KEY        the key callers send to /api/support/... (the team)
+#   SERVICE_ADMIN_API_KEY  the key callers send to the ingestion endpoints (admins)
 # Kept out of values.yaml so that no secret is ever committed to git. Create it with:
 #   kubectl create secret generic user-support-assistant-secrets \
 #     --from-literal=OPENLLM_API_KEY=... \
 #     --from-literal=QDRANT_API_KEY=... \
-#     --from-literal=POSTGRES_PASSWORD=...
+#     --from-literal=POSTGRES_PASSWORD=... \
+#     --from-literal=SERVICE_API_KEY=... \
+#     --from-literal=SERVICE_ADMIN_API_KEY=...
 existingSecret: user-support-assistant-secrets
 
 # Section 2: config
