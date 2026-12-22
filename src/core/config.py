@@ -17,8 +17,7 @@ OPENLLM_API_KEY = os.getenv("OPENLLM_API_KEY")
 OPENLLM_BASE_URL = os.getenv("OPENLLM_BASE_URL")
 LLM_MODEL = os.getenv("LLM_MODEL")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL")
-# Most requests one process sends to the LLM / embedding API at the same time while
-# answering questions; more wait in the process, so the API is not overloaded
+# Max requests one process sends to the LLM / embedding API at once
 OPENLLM_MAX_CONCURRENCY = int(os.getenv("OPENLLM_MAX_CONCURRENCY", "20"))
 # Log the full prompt sent to the LLM; set SHOW_PROMPT=true in .env for debugging
 SHOW_PROMPT = os.getenv("SHOW_PROMPT", "false").lower() == "true"
@@ -26,21 +25,21 @@ SHOW_PROMPT = os.getenv("SHOW_PROMPT", "false").lower() == "true"
 # Qdrant
 QDRANT_URL = os.getenv("QDRANT_URL")
 QDRANT_API_KEY = os.getenv("QDRANT_API_KEY")
-# Collection of the Serve docs chunks: the Serve docs ingestion deploys to it, and the
-# chat queries it
 QDRANT_SERVE_GUIDE_COLLECTION = os.getenv("QDRANT_SERVE_GUIDE_COLLECTION")
-# Collection of the history tickets chunks: the history tickets ingestion deploys to it,
-# and the chat queries it
 QDRANT_TICKETS_COLLECTION = os.getenv("QDRANT_TICKETS_COLLECTION")
 
-# Postgres (chat history)
+# Postgres (request history)
 POSTGRES_HOST = os.getenv("POSTGRES_HOST")
 POSTGRES_PORT = os.getenv("POSTGRES_PORT")
 POSTGRES_USER = os.getenv("POSTGRES_USER")
 POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD")
 POSTGRES_DB = os.getenv("POSTGRES_DB")
 
-# Web server (used by main.py at the repo root)
+# API keys of the /api endpoints (see api/auth.py)
+SERVICE_API_KEY = os.getenv("SERVICE_API_KEY")  # POST /api/user-support (the team)
+SERVICE_ADMIN_API_KEY = os.getenv("SERVICE_ADMIN_API_KEY")  # /api/ingestion/... (admins)
+
+# Web server (used by main.py)
 HOST = os.getenv("HOST")
 PORT = os.getenv("PORT")
 # Restart the server when code changes; set RELOAD=true in .env for development
