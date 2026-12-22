@@ -15,7 +15,7 @@
 #   OPENLLM_API_KEY    the LLM / embedding API key
 #   QDRANT_API_KEY     the API key of Qdrant (Qdrant is started with it, the app uses it)
 #   POSTGRES_PASSWORD  the password of Postgres (Postgres is created with it, the app uses it)
-#   SERVICE_API_KEY        the key callers send to POST /api/user-support (the team)
+#   SERVICE_API_KEY        the key callers send to /api/support/... (the team)
 #   SERVICE_ADMIN_API_KEY  the key callers send to the ingestion endpoints (admins)
 # Kept out of values.yaml so that no secret is ever committed to git. Create it with:
 #   kubectl create secret generic user-support-assistant-secrets \
@@ -32,6 +32,7 @@ existingSecret: user-support-assistant-secrets
 config:
   OPENLLM_BASE_URL: https://openllm.scilifelab.se/api
   LLM_MODEL: Qwen/Qwen3.8-27B
+  LLM_ENABLE_THINKING: "false" # Let the LLM think before it answers: slower (~10 s before the first word)
   EMBEDDING_MODEL: bge-m3
   OPENLLM_MAX_CONCURRENCY: "20"
   QDRANT_SERVE_GUIDE_COLLECTION: serve_guide_20261116

@@ -1,7 +1,7 @@
 """API key checks for the /api endpoints.
 
 Two keys, both sent in the header "Authorization: Bearer <key>":
-  SERVICE_API_KEY        POST /api/user-support; shared with the team (browser extension)
+  SERVICE_API_KEY        /api/support/...; shared with the team (browser extension)
   SERVICE_ADMIN_API_KEY  POST /api/ingestion/...; only for the admins, so the team's key
                          cannot change the knowledge base
 Without the right key the answer is 401 Unauthorized. GET /health stays open (the
@@ -31,7 +31,7 @@ from core import config
 service_scheme = HTTPBearer(
     auto_error=False,
     scheme_name="ServiceApiKey",
-    description="SERVICE_API_KEY: for POST /api/user-support.",
+    description="SERVICE_API_KEY: for the /api/support endpoints.",
 )
 admin_scheme = HTTPBearer(
     auto_error=False,
@@ -59,7 +59,7 @@ def check_key(credentials, right_key):
 
 
 def require_service_key(credentials: HTTPAuthorizationCredentials | None = Depends(service_scheme)):
-    """Dependency of POST /api/user-support: the request must send SERVICE_API_KEY."""
+    """Dependency of the /api/support endpoints: the request must send SERVICE_API_KEY."""
     check_key(credentials, config.SERVICE_API_KEY)
 
 

@@ -5,11 +5,18 @@ One function per step, then the node that runs them in order. The node takes the
 RagState (state.py) and returns the keys it adds; it also takes the async API client
 and the semaphore it needs, which graph/rag_graph.py binds when it adds the node.
 Step 5 is async (it waits on the network); Steps 4 and 6 only compute.
+
+Step 5 streams the answer from the LLM: each piece of it goes to the graph's stream
+writer as {"token": text} while the model writes,
+so the API can send the draft answer to the user before Step 6 runs (see llm_chat.py).
+When the graph is run without the "custom" stream mode, the writer does nothing.
 """
 
 import logging
 import re
 import time
+
+from langgraph.config import get_stream_writer
 
 from ai_agents.prompts.generate_answer_prompt import (
     CHUNK_SEPARATOR,
@@ -34,8 +41,6 @@ MAX_RETRIES = 2
 LLM_TIMEOUT = 120.0
 # Low temperature: answers stay close to the chunks
 TEMPERATURE = 0.2
-# Reasoning that some models (e.g. Qwen3) write before the answer; removed
-THINK_RE = re.compile(r"<think>.*?</think>", re.S)
 # A citation in the answer, with the spaces before it: " [1]", or several numbers in
 # one bracket like " [1, 3]". Not right after a letter or digit, so code like x[1] is
 # not a citation
@@ -95,20 +100,44 @@ def build_prompt(question, chunks):
 
 # ----------------------------- Step 5: call the LLM --------------------------
 
-async def call_llm(messages, openai_client, openllm_semaphore):
-    """Step 5: ask LLM_MODEL for the answer; remove any <think> reasoning from it."""
+async def call_llm(messages, openai_client, openllm_semaphore, on_token=None):
+    """Step 5: ask LLM_MODEL for the answer, streamed; call on_token(text) with each
+    piece as it arrives. Return the full answer."""
     client = openai_client.with_options(max_retries=MAX_RETRIES, timeout=LLM_TIMEOUT)
+    content_parts = []
     async with openllm_semaphore:
         start = time.perf_counter()
-        response = await client.chat.completions.create(
+        first_token_seconds = None
+        stream = await client.chat.completions.create(
             model=config.LLM_MODEL,
             messages=messages,
             temperature=TEMPERATURE,
+            stream=True,
+            # Thinking on or off (LLM_ENABLE_THINKING), through the model's chat
+            # template (Qwen3 on vLLM). When on, the OpenLLM server sends the reasoning
+            # in a separate field (reasoning_content), not in the content read here
+            extra_body={"chat_template_kwargs": {"enable_thinking": config.LLM_ENABLE_THINKING}},
         )
+        async for chunk in stream:
+            # A chunk may have no choices (e.g. a usage-only chunk) or no content
+            # (e.g. only the role, or reasoning in a separate field)
+            if not chunk.choices:
+                continue
+            text = chunk.choices[0].delta.content
+            if not text:
+                continue
+            content_parts.append(text)
+            if first_token_seconds is None:
+                first_token_seconds = time.perf_counter() - start
+            if on_token is not None:
+                on_token(text)
         elapsed = time.perf_counter() - start
-    content = response.choices[0].message.content or ""
-    answer = THINK_RE.sub("", content).strip()
-    logger.info("LLM answered in %.1fs (%d chars)", elapsed, len(answer))
+    answer = "".join(content_parts).strip()
+    if first_token_seconds is None:
+        logger.info("LLM answered in %.1fs (%d chars)", elapsed, len(answer))
+    else:
+        logger.info("LLM answered in %.1fs, first text after %.1fs (%d chars)",
+                    elapsed, first_token_seconds, len(answer))
     return answer
 
 
@@ -188,9 +217,15 @@ async def generate_answer(state, openai_client, openllm_semaphore):
         for message in messages:
             logger.info("Prompt (%s):\n%s", message["role"], message["content"])
 
-    # Step 5. Call the LLM
+    # Step 5. Call the LLM; each piece of the answer goes to the graph's stream as it
+    # arrives (a no-op unless the graph runs with the "custom" stream mode)
     logger.info("Step 5: call the LLM (%s)", config.LLM_MODEL)
-    answer = await call_llm(messages, openai_client, openllm_semaphore)
+    writer = get_stream_writer()
+
+    def send_token(text):
+        writer({"token": text})
+
+    answer = await call_llm(messages, openai_client, openllm_semaphore, on_token=send_token)
 
     # Step 6. Add sources
     logger.info("Step 6: add sources")

@@ -14,9 +14,10 @@ Files:
   prompts/generate_answer_prompt.py
                                the system prompt, the user prompt templates and the
                                "Sources:" list format of generate_answer
-  llm_chat.py                  the service the API calls: llm_chat() runs the graph
-                               for one question
+  llm_chat.py                  the service the API calls: llm_chat_stream() runs the
+                               graph for one question and streams its answer
 
-Calls: POST /api/support/answer (api/support.py) -> llm_chat() -> the RAG graph;
-llm_chat() then saves the request and the graph's result in Postgres (db/support_requests.py).
+Calls: POST /api/support/answer (api/support.py) -> llm_chat_stream() -> the RAG graph;
+llm_chat_stream() then saves the request and the graph's result in Postgres
+(db/support_requests.py).
 """

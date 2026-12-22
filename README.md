@@ -244,14 +244,14 @@ All settings, with comments, are in [`values.yaml`](charts/user-support-assistan
 │   │   ├── support.py          # POST /api/support/answer and /feedback: answer a question, rate an answer
 │   │   └── ingestion.py        # POST /api/ingestion/...: build the knowledge base collections
 │   ├── ai_agents/          # RAG graph (LangGraph) that answers questions
-│   │   ├── llm_chat.py         # llm_chat(): run the graph for one question, return request id + answer + sources
+│   │   ├── llm_chat.py         # llm_chat_stream(): run the graph for one question, stream the answer, then request id + sources
 │   │   ├── state.py            # RagState: data passed between the nodes
 │   │   ├── graph/
 │   │   │   └── rag_graph.py    # build_rag_graph(): the RAG steps and how the nodes connect
 │   │   ├── nodes/              # One file per node
 │   │   │   ├── guard.py            # Step 0: block prompt injection
 │   │   │   ├── retrieve.py         # Steps 1-3: find the chunks for the question
-│   │   │   └── generate_answer.py  # Steps 4-6: generate the answer with sources
+│   │   │   └── generate_answer.py  # Steps 4-6: generate the answer (streamed) with sources
 │   │   └── prompts/
 │   │       └── generate_answer_prompt.py  # Prompts of the generate_answer node
 │   ├── kb/                 # Knowledge base ingestion
@@ -276,7 +276,7 @@ All settings, with comments, are in [`values.yaml`](charts/user-support-assistan
 ├── tests/                  # Unit tests (pytest), no external services needed
 │   ├── test_guard.py           # Prompt injection rules: attacks blocked, normal questions not
 │   ├── test_retrieve.py        # Step 3: number the found chunks, keep their metadata
-│   ├── test_generate_answer.py # Steps 4 and 6: build the prompt, add the "Sources:" list
+│   ├── test_generate_answer.py # Steps 4-6: build the prompt, stream the LLM answer, add the "Sources:" list
 │   ├── test_serve_docs_chunk.py # Chunking rules of the Serve docs pages
 │   ├── test_history_tickets.py # Load tickets from a zip, one ticket = one chunk
 │   └── test_deploy.py          # Upload to Qdrant, with a fake in-memory Qdrant client
@@ -294,7 +294,7 @@ All settings, with comments, are in [`values.yaml`](charts/user-support-assistan
 
 | Component                                       | Purpose                                                                                                                                           |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Support API](src/api/support.py)               | `POST /api/support/answer`: takes a user's question (and optionally a ticket ID and email ID) and returns a suggested answer with its sources and a `request_id`. `POST /api/support/feedback`: saves a like (`up`), a dislike (`down`) or no rating (`null`), and an optional comment, for that `request_id`. |
+| [Support API](src/api/support.py)               | `POST /api/support/answer`: takes a user's question (at most 15,000 characters; and optionally a ticket ID and email ID) and streams the suggested answer as Server-Sent Events: `token` events (`{"text"}`) with the draft as the LLM writes it, then one `done` event (`{request_id, answer, sources}`) with the final answer, or one `error` event (`{"message"}`) if answering failed. `POST /api/support/feedback`: saves a like (`up`), a dislike (`down`) or no rating (`null`), and an optional comment, for that `request_id`. |
 | [Ingestion API](src/api/ingestion.py)           | `POST /api/ingestion/serve-docs` and `POST /api/ingestion/tickets`: build the knowledge base collections in Qdrant.                               |
 | [Health API](src/api/health.py)                 | `GET /health`: returns `{"status": "ok"}` while the service is running.                                                                           |
 | [RAG graph](src/ai_agents/graph/rag_graph.py)   | LangGraph pipeline that answers a question: guard (block prompt injection) → retrieve (find chunks) → generate answer (LLM).                      |

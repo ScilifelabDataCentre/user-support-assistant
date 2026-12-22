@@ -19,6 +19,9 @@ LLM_MODEL = os.getenv("LLM_MODEL")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL")
 # Max requests one process sends to the LLM / embedding API at once
 OPENLLM_MAX_CONCURRENCY = int(os.getenv("OPENLLM_MAX_CONCURRENCY", "20"))
+# Let LLM_MODEL think (reason) before it answers. Off by default: with Qwen3 the thinking
+# takes ~10 s before the first word of the answer; set LLM_ENABLE_THINKING=true in .env to try it
+LLM_ENABLE_THINKING = os.getenv("LLM_ENABLE_THINKING", "false").lower() == "true"
 # Log the full prompt sent to the LLM; set SHOW_PROMPT=true in .env for debugging
 SHOW_PROMPT = os.getenv("SHOW_PROMPT", "false").lower() == "true"
 
@@ -36,7 +39,7 @@ POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD")
 POSTGRES_DB = os.getenv("POSTGRES_DB")
 
 # API keys of the /api endpoints (see api/auth.py)
-SERVICE_API_KEY = os.getenv("SERVICE_API_KEY")  # POST /api/user-support (the team)
+SERVICE_API_KEY = os.getenv("SERVICE_API_KEY")  # /api/support/... (the team)
 SERVICE_ADMIN_API_KEY = os.getenv("SERVICE_ADMIN_API_KEY")  # /api/ingestion/... (admins)
 
 # Web server (used by main.py)
