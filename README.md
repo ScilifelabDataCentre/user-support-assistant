@@ -241,7 +241,7 @@ All settings, with comments, are in [`values.yaml`](charts/user-support-assistan
 │   ├── api/                # HTTP endpoints
 │   │   ├── auth.py             # API key check of the /api endpoints
 │   │   ├── health.py           # GET  /health
-│   │   ├── support.py          # POST /api/support/answer and /feedback: answer a question, rate an answer
+│   │   ├── support.py          # POST /api/support/answer and /feedback: answer a question, rate an answer; GET /api/support/auth-check: test the API key
 │   │   └── ingestion.py        # POST /api/ingestion/...: build the knowledge base collections
 │   ├── ai_agents/          # RAG graph (LangGraph) that answers questions
 │   │   ├── llm_chat.py         # llm_chat_stream(): run the graph for one question, stream the answer, then request id + sources
@@ -294,7 +294,7 @@ All settings, with comments, are in [`values.yaml`](charts/user-support-assistan
 
 | Component                                       | Purpose                                                                                                                                           |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Support API](src/api/support.py)               | `POST /api/support/answer`: takes a user's question (at most 15,000 characters; and optionally a ticket ID and email ID) and streams the suggested answer as Server-Sent Events: `token` events (`{"text"}`) with the draft as the LLM writes it, then one `done` event (`{request_id, answer, sources}`) with the final answer, or one `error` event (`{"message"}`) if answering failed. `POST /api/support/feedback`: saves a like (`up`), a dislike (`down`) or no rating (`null`), and an optional comment, for that `request_id`. |
+| [Support API](src/api/support.py)               | `POST /api/support/answer`: takes a user's question (at most 15,000 characters; and optionally a ticket ID and email ID) and streams the suggested answer as Server-Sent Events: `token` events (`{"text"}`) with the draft as the LLM writes it, then one `done` event (`{request_id, answer, sources}`) with the final answer, or one `error` event (`{"message"}`) if answering failed. `POST /api/support/feedback`: saves a like (`up`), a dislike (`down`) or no rating (`null`), and an optional comment, for that `request_id`. `GET /api/support/auth-check`: answers 204 if the API key is right (401 if not), for the extension's "Test connection". |
 | [Ingestion API](src/api/ingestion.py)           | `POST /api/ingestion/serve-docs` and `POST /api/ingestion/tickets`: build the knowledge base collections in Qdrant.                               |
 | [Health API](src/api/health.py)                 | `GET /health`: returns `{"status": "ok"}` while the service is running.                                                                           |
 | [RAG graph](src/ai_agents/graph/rag_graph.py)   | LangGraph pipeline that answers a question: guard (block prompt injection) → retrieve (find chunks) → generate answer (LLM).                      |

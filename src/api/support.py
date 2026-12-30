@@ -1,7 +1,8 @@
 """Support API: the API the front end (the browser extension) talks to.
 
-  POST /api/support/answer    answer the user's question
-  POST /api/support/feedback  record a like (up) or dislike (down) for one answer
+  POST /api/support/answer      answer the user's question
+  POST /api/support/feedback    record a like (up) or dislike (down) for one answer
+  GET  /api/support/auth-check  is the API key right? (the front end's "Test connection")
 
 POST /api/support/answer takes the user's question as a string (and optionally the
 ticket ID and the email ID from the ticketing system) and streams the answer as
@@ -30,6 +31,11 @@ POST /api/support/feedback takes a request_id, a rating ("up", "down", or null f
 rating) and an optional comment, and saves them on that request's row; a re-submit for
 the same request_id overwrites the earlier feedback, so null also takes a rating back.
 404 if there is no such request.
+
+GET /api/support/auth-check does nothing but answer 204 No Content: like every
+/api/support endpoint it needs SERVICE_API_KEY (see app.py), so a wrong or missing key
+gets 401. The front end calls it to test the key the user entered, without asking the
+LLM or saving anything; GET /health cannot test the key, as it needs none.
 
 The answer comes from the LLM chat service (ai_agents/llm_chat.py), which runs the
 RAG graph built once at startup (see app.py). The endpoints are async, so one process
@@ -176,3 +182,9 @@ async def feedback(body: FeedbackRequest, request: Request):
     if saved is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No request with request_id {body.request_id}.")
     return FeedbackResponse(**saved)
+
+
+@router.get("/auth-check", status_code=status.HTTP_204_NO_CONTENT)
+async def auth_check():
+    """Answer 204 No Content if the request sent the right API key (401 if not, from
+    the key check of the /api/support endpoints): the front end's "Test connection"."""
